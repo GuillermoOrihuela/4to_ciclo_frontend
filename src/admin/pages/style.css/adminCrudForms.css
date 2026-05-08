@@ -1,0 +1,40 @@
+.admin-form-grid {
+  display: grid;
+  gap: 0.6rem 1.2rem;
+  margin-top: 0.8rem;
+  grid-template-columns: 1fr 1fr;
+}
+
+@media (max-width: 700px) {
+  .admin-form-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+.admin-form-grid .admin-form-label,
+.admin-form-grid .admin-form-field,
+.admin-form-grid .admin-form-field-compact {
+  min-width: 0;
+}
+
+.admin-form-label {
+  font-weight: 700;
+}
+
+.admin-form-field {
+  border-radius: 8px;
+  border: 1px solid #c9d4df;
+  font: inherit;
+  padding: 0.6rem;
+}
+
+.admin-form-field-compact {
+  border-radius: 8px;
+  border: 1px solid #c9d4df;
+  font: inherit;
+  padding: 0.5rem;
+}
+
+.admin-form-helper-topless {
+  margin-top: 0;
+}

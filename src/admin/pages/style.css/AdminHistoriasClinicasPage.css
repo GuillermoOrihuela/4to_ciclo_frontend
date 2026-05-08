@@ -1,0 +1,41 @@
+/* Estilos específicos para AdminHistoriasClinicasPage */
+.admin-historias-header {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+.admin-historias-title {
+  margin-right: 16px;
+}
+.admin-historias-busqueda {
+  position: relative;
+  margin-left: 16px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.admin-historias-busqueda-input {
+  width: 220px;
+}
+.admin-historias-busqueda-opciones {
+  position: absolute;
+  z-index: 10;
+  background: #fff;
+  border: 1px solid #ccc;
+  width: 100%;
+  max-height: 180px;
+  overflow-y: auto;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.admin-historias-busqueda-opcion {
+  padding: 6px 12px;
+  cursor: pointer;
+}
+.admin-historias-btn-nuevo {
+  display: flex;
+  justify-content: flex-start;
+  margin: 16px 0;
+}

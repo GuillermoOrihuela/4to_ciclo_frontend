@@ -1,0 +1,238 @@
+/* Estilos para AdminHistoriasClinicasPage */
+.admin-historias-header {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+.admin-historias-title {
+  margin-right: 16px;
+}
+.admin-historias-busqueda {
+  position: relative;
+  margin-left: 16px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.admin-historias-busqueda-input {
+  width: 220px;
+}
+.admin-historias-busqueda-opciones {
+  position: absolute;
+  z-index: 10;
+  background: #fff;
+  border: 1px solid #ccc;
+  width: 100%;
+  max-height: 180px;
+  overflow-y: auto;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.admin-historias-busqueda-opcion {
+  padding: 6px 12px;
+  cursor: pointer;
+}
+.admin-historias-btn-nuevo {
+  display: flex;
+  justify-content: flex-start;
+  margin: 16px 0;
+}
+/* Estilos para formularios CRUD en modales */
+.admin-form-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16px 24px;
+  margin-bottom: 12px;
+}
+
+.admin-form-label {
+  grid-column: span 1;
+  font-weight: 600;
+  margin-bottom: 2px;
+  color: #355070;
+}
+
+.admin-form-field {
+  grid-column: span 1;
+  padding: 0.5rem 0.7rem;
+  border-radius: 8px;
+  border: 1px solid #c9d4df;
+  font-size: 1rem;
+  margin-bottom: 8px;
+  background: #f8fafc;
+  transition: border-color 0.2s;
+}
+
+/* Para inputs que deben ocupar toda la fila */
+.admin-form-label--full,
+.admin-form-field--full {
+  grid-column: span 2;
+}
+.admin-form-field:focus {
+  outline: none;
+  border-color: #1976d2;
+  background: #fff;
+}
+
+.admin-form-submit {
+  grid-column: span 2;
+  background: #1976d2;
+  color: #fff;
+  border: none;
+  border-radius: 8px;
+  padding: 0.7rem 1.2rem;
+  font-weight: 700;
+  font-size: 1rem;
+  cursor: pointer;
+  margin-top: 8px;
+  transition: background 0.2s;
+}
+.admin-form-submit:disabled {
+  background: #b0b8c1;
+  cursor: not-allowed;
+}
+.relacion-modal-overlay {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 100vw;
+  height: 100vh;
+  background: rgba(0, 0, 0, 0.35);
+  z-index: 1000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.relacion-modal-dialog {
+  background: #fff;
+  border-radius: 14px;
+  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.18);
+  min-width: 340px;
+  max-width: 720px;
+  width: 100%;
+  padding: 2rem 1.5rem 1.5rem;
+  position: relative;
+  animation: modalIn 0.2s;
+  max-height: 90vh;
+  overflow-y: auto;
+}
+
+.relacion-modal-close {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  background: none;
+  border: none;
+  font-size: 22px;
+  color: #888;
+  cursor: pointer;
+}
+
+.relacion-modal-title {
+  margin: 0 0 18px;
+  font-weight: 700;
+  font-size: 22px;
+  color: #1976d2;
+}
+
+.relacion-modal-label {
+  display: block;
+  font-weight: 700;
+}
+
+.relacion-modal-label-spaced {
+  margin-top: 8px;
+}
+
+.relacion-modal-input,
+.relacion-modal-select {
+  width: 100%;
+  padding: 0.5rem;
+  border-radius: 8px;
+  border: 1px solid #c9d4df;
+  margin-bottom: 8px;
+}
+
+.relacion-modal-selected {
+  background: #eef6ff;
+  border: 1px solid #cfe2f7;
+  border-radius: 12px;
+  color: #355070;
+  margin: 0 0 12px;
+  padding: 0.75rem 0.9rem;
+}
+
+.relacion-modal-selected-kicker {
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.2px;
+  margin-bottom: 4px;
+  text-transform: uppercase;
+}
+
+.relacion-modal-selected-name {
+  font-weight: 700;
+}
+
+.relacion-modal-selected-meta {
+  font-size: 13px;
+  margin-top: 2px;
+}
+
+.relacion-modal-helper {
+  color: #5b6b7a;
+  margin: 0 0 12px;
+}
+
+.relacion-modal-primary,
+.relacion-modal-secondary,
+.relacion-modal-link-create {
+  border: none;
+  border-radius: 8px;
+  font-weight: 700;
+}
+
+.relacion-modal-link-create {
+  margin-bottom: 12px;
+  background: #1976d2;
+  color: #fff;
+  padding: 0.4rem 1rem;
+  cursor: pointer;
+}
+
+.relacion-modal-error {
+  margin: 0 0 8px;
+}
+
+.relacion-modal-footer {
+  margin-top: 16px;
+  text-align: right;
+}
+
+.relacion-modal-primary {
+  background: #1976d2;
+  color: #fff;
+  padding: 0.5rem 1.2rem;
+  cursor: pointer;
+}
+
+.relacion-modal-primary:disabled {
+  cursor: not-allowed;
+}
+
+.relacion-modal-secondary {
+  margin-left: 8px;
+  background: #eee;
+  color: #333;
+  padding: 0.5rem 1.2rem;
+  cursor: pointer;
+}
+
+.relacion-modal-form-title {
+  margin: 0 0 12px;
+  font-weight: 700;
+  color: #1976d2;
+}

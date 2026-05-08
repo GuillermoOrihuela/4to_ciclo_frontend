@@ -1,0 +1,5 @@
+@import './adminCrudLayout.css';
+@import './adminCrudForms.css';
+@import './adminCrudRelations.css';
+@import './adminCrudActions.css';
+@import './adminCrudDetails.css';

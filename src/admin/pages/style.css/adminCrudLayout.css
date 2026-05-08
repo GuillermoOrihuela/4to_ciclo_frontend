@@ -1,0 +1,17 @@
+.admin-crud-header {
+  align-items: center;
+  display: flex;
+  gap: 1rem;
+  justify-content: space-between;
+}
+
+.admin-list-reset {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.admin-note-inline {
+  color: #5b6b7a;
+  margin: 0;
+}
