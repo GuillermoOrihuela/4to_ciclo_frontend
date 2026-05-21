@@ -1,0 +1,26 @@
+@import './AdminRecetasPage.css';
+
+.med-modal-xwide {
+  max-width: 1040px;
+}
+
+.med-form-grid-3 {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+@media (max-width: 960px) {
+  .med-form-grid-3 {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+
+@media (max-width: 700px) {
+  .med-form-grid-3 {
+    grid-template-columns: 1fr;
+  }
+}
+
+.med-subtext {
+  color: #5b6b7a;
+  font-size: 0.82rem;
+}

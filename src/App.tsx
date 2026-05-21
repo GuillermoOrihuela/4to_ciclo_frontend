@@ -31,6 +31,15 @@ const AdminTurnosPage = lazy(() =>
 )
 const AdminPacientesPage = lazy(() => import('./admin/pages/AdminPacientesPage'))
 const AdminFamiliaresPage = lazy(() => import('./admin/pages/AdminFamiliaresPage'))
+const AdminRecetasPage = lazy(() =>
+  import('./admin/pages/AdminRecetasPage.tsx').then((module) => ({ default: module.AdminRecetasPage })),
+)
+const AdminMedicacionesPage = lazy(() =>
+  import('./admin/pages/AdminMedicacionesPage.tsx').then((module) => ({ default: module.AdminMedicacionesPage })),
+)
+const AdminAdministracionesPage = lazy(() =>
+  import('./admin/pages/AdminAdministracionesPage.tsx').then((module) => ({ default: module.AdminAdministracionesPage })),
+)
 const PublicLayout = lazy(() =>
   import('./public/layout/PublicLayout.tsx').then((module) => ({ default: module.PublicLayout })),
 )
@@ -83,6 +92,9 @@ function App() {
           <Route element={<AdminEventosPage />} path="eventos" />
           <Route element={<AdminPacientesPage />} path="pacientes" />
           <Route element={<AdminFamiliaresPage />} path="familiares" />
+          <Route element={<AdminRecetasPage />} path="recetas" />
+          <Route element={<AdminMedicacionesPage />} path="medicaciones" />
+          <Route element={<AdminAdministracionesPage />} path="administraciones" />
         </Route>
 
         <Route element={<Navigate replace to="/" />} path="*" />

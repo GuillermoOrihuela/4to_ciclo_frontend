@@ -41,11 +41,17 @@ export function AdminSidebar({ isOpen, onClose }: AdminSidebarProps) {
   const isHistorialRoute =
     location.pathname.startsWith('/gestion/historias-clinicas') ||
     location.pathname.startsWith('/gestion/eventos')
+  const isMedicacionRoute =
+    location.pathname.startsWith('/gestion/recetas') ||
+    location.pathname.startsWith('/gestion/medicaciones') ||
+    location.pathname.startsWith('/gestion/administraciones')
   const [isPersonalOpen, setIsPersonalOpen] = useState(isPersonalRoute)
   const isPersonalExpanded = isPersonalRoute || isPersonalOpen
   const [isHistorialOpen, setIsHistorialOpen] = useState(isHistorialRoute)
   const isHistorialExpanded = isHistorialRoute || isHistorialOpen
   const [isIdentidadOpen, setIsIdentidadOpen] = useState(false)
+  const [isMedicacionOpen, setIsMedicacionOpen] = useState(isMedicacionRoute)
+  const isMedicacionExpanded = isMedicacionRoute || isMedicacionOpen
   const [isPasswordFormOpen, setIsPasswordFormOpen] = useState(false)
   const [passwordForm, setPasswordForm] = useState<ChangePasswordFormState>(INITIAL_CHANGE_PASSWORD_FORM)
   const [passwordFieldErrors, setPasswordFieldErrors] = useState<Partial<Record<ChangePasswordField, string>>>({})
@@ -235,6 +241,32 @@ export function AdminSidebar({ isOpen, onClose }: AdminSidebarProps) {
                   </NavLink>
                 </div>
               )}
+            </div>
+
+            <div className={`admin-sidebar__group ${isMedicacionExpanded ? 'is-open' : ''}`}>
+              <button
+                aria-expanded={isMedicacionExpanded}
+                className={isMedicacionRoute ? 'admin-sidebar__group-toggle is-active' : 'admin-sidebar__group-toggle'}
+                onClick={() => setIsMedicacionOpen((value) => !value)}
+                type="button"
+              >
+                <span>Medicacion e inventario</span>
+                <span className="admin-sidebar__chevron" aria-hidden="true">
+                  ▾
+                </span>
+              </button>
+
+              <div className="admin-sidebar__group-items">
+                <NavLink onClick={onClose} to="/gestion/recetas">
+                  Recetas
+                </NavLink>
+                <NavLink onClick={onClose} to="/gestion/medicaciones">
+                  Medicaciones
+                </NavLink>
+                <NavLink onClick={onClose} to="/gestion/administraciones">
+                  Administraciones
+                </NavLink>
+              </div>
             </div>
           </div>
 
