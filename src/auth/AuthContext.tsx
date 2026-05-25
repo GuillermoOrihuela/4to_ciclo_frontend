@@ -14,6 +14,7 @@ import {
   type LoginResult,
 } from './AuthStore'
 import { apiClient, setupAuthInterceptors } from './httpClient'
+import { getJwtRol } from '../services/jwtRolService'
 
 type LoginApiResponse = {
   access?: string
@@ -38,6 +39,39 @@ type ProfileApiResponse = {
   nombres?: string
   apellidos?: string
   rol?: string
+  role?: string
+  roles?: string[]
+  authorities?: string[]
+  cargo?: string
+  perfil?: string
+  tipo_usuario?: string
+  user_role?: string
+  rol_nombre?: string
+}
+
+function normalizeText(value: unknown) {
+  if (typeof value !== 'string') {
+    return null
+  }
+
+  const trimmed = value.trim()
+  return trimmed ? trimmed : null
+}
+
+function extractProfileRole(profile: ProfileApiResponse) {
+  return (
+    normalizeText(profile.rol) ||
+    normalizeText(profile.role) ||
+    (Array.isArray(profile.roles) ? normalizeText(profile.roles.find((item) => typeof item === 'string')) : null) ||
+    (Array.isArray(profile.authorities)
+      ? normalizeText(profile.authorities.find((item) => typeof item === 'string'))
+      : null) ||
+    normalizeText(profile.cargo) ||
+    normalizeText(profile.perfil) ||
+    normalizeText(profile.tipo_usuario) ||
+    normalizeText(profile.user_role) ||
+    normalizeText(profile.rol_nombre)
+  )
 }
 
 function getLoginErrorMessage(responseBody: ApiErrorResponse | null | undefined, status?: number) {
@@ -82,7 +116,7 @@ function buildAuthUserFromProfile(profile: ProfileApiResponse, fallback?: AuthUs
     id: profile.id ?? fallback?.id,
     usuarioId: profile.id_persona ?? profile.id ?? fallback?.usuarioId,
     fullName: fullName || undefined,
-    role: profile.rol?.trim() || fallback?.role,
+    role: extractProfileRole(profile) || fallback?.role,
   }
 }
 
@@ -90,10 +124,12 @@ export function AuthProvider({ children }: AuthProviderProps) {
   const navigate = useNavigate()
   const [isAuthenticated, setIsAuthenticated] = useState(() => Boolean(getStoredAccessToken()))
   const [currentUser, setCurrentUser] = useState<AuthUser | null>(() => getStoredAuthUser())
+  const [isAuthorizing, setIsAuthorizing] = useState(() => Boolean(getStoredAccessToken()) && !getStoredAuthUser()?.role)
 
   useLayoutEffect(() => {
     const teardownInterceptors = setupAuthInterceptors(() => {
       setIsAuthenticated(false)
+      setIsAuthorizing(false)
       setCurrentUser(null)
 
       if (window.location.pathname !== '/gestion/login') {
@@ -112,7 +148,32 @@ export function AuthProvider({ children }: AuthProviderProps) {
     let cancelled = false
 
     const hydrateCurrentUser = async () => {
+      setIsAuthorizing(true)
+
       try {
+        const accessToken = getStoredAccessToken()
+        const refreshToken = getStoredRefreshToken()
+        const storedUser = getStoredAuthUser()
+
+        if (accessToken && refreshToken && !storedUser?.role) {
+          const roleAwareAccessToken = await getJwtRol(accessToken)
+
+          if (roleAwareAccessToken !== accessToken) {
+            storeAuthTokens(roleAwareAccessToken, refreshToken, {
+              cacheScope: storedUser?.usuarioId ?? storedUser?.id ?? storedUser?.username,
+              user: storedUser
+                ? {
+                    id: storedUser.id,
+                    usuario_id: storedUser.usuarioId,
+                    username: storedUser.username,
+                    fullName: storedUser.fullName,
+                    role: storedUser.role,
+                  }
+                : null,
+            })
+          }
+        }
+
         const { data } = await apiClient.get<ProfileApiResponse>('/usuarios/usuario/mi_perfil/')
         const nextUser = buildAuthUserFromProfile(data, getStoredAuthUser())
 
@@ -124,12 +185,21 @@ export function AuthProvider({ children }: AuthProviderProps) {
         setCurrentUser(nextUser)
       } catch {
         // Si falla, mantenemos el usuario actual en memoria/localStorage.
+      } finally {
+        if (!cancelled) {
+          setIsAuthorizing(false)
+        }
       }
     }
 
     if (!currentUser?.role || !currentUser?.fullName) {
       void hydrateCurrentUser()
+      return () => {
+        cancelled = true
+      }
     }
+
+    setIsAuthorizing(false)
 
     return () => {
       cancelled = true
@@ -139,6 +209,7 @@ export function AuthProvider({ children }: AuthProviderProps) {
   const value = useMemo<AuthContextType>(
     () => ({
       isAuthenticated,
+      isAuthorizing,
       currentUser,
       login: async (username: string, password: string): Promise<LoginResult> => {
         try {
@@ -155,8 +226,11 @@ export function AuthProvider({ children }: AuthProviderProps) {
           }
 
           const cacheScope = data.user?.usuario_id ?? data.user?.id ?? data.user?.username ?? username
+          const roleAwareAccessToken = await getJwtRol(data.access)
 
-          storeAuthTokens(data.access, data.refresh, {
+          setIsAuthorizing(true)
+
+          storeAuthTokens(roleAwareAccessToken, data.refresh, {
             cacheScope,
             user: data.user ?? { username },
           })
@@ -164,19 +238,28 @@ export function AuthProvider({ children }: AuthProviderProps) {
           const baseUser = getStoredAuthUser()
           setCurrentUser(baseUser)
 
-          try {
-            const { data: profileData } = await apiClient.get<ProfileApiResponse>('/usuarios/usuario/mi_perfil/')
-            const userWithProfile = buildAuthUserFromProfile(profileData, baseUser)
+          setIsAuthenticated(true)
 
-            if (userWithProfile) {
-              storeAuthUser(userWithProfile)
-              setCurrentUser(userWithProfile)
-            }
-          } catch {
-            // Si no se puede traer el perfil, seguimos con los datos basicos de login.
+          if (baseUser?.role && baseUser?.fullName) {
+            setIsAuthorizing(false)
+            return { success: true }
           }
 
-          setIsAuthenticated(true)
+          void (async () => {
+            try {
+              const { data: profileData } = await apiClient.get<ProfileApiResponse>('/usuarios/usuario/mi_perfil/')
+              const userWithProfile = buildAuthUserFromProfile(profileData, baseUser)
+
+              if (userWithProfile) {
+                storeAuthUser(userWithProfile)
+                setCurrentUser(userWithProfile)
+              }
+            } catch {
+              // Si no se puede traer el perfil, seguimos con los datos basicos de login.
+            } finally {
+              setIsAuthorizing(false)
+            }
+          })()
 
           return { success: true }
         } catch (error) {
@@ -217,11 +300,12 @@ export function AuthProvider({ children }: AuthProviderProps) {
         } finally {
           clearStoredAuthTokens()
           setCurrentUser(null)
+          setIsAuthorizing(false)
           setIsAuthenticated(false)
         }
       },
     }),
-    [currentUser, isAuthenticated],
+    [currentUser, isAuthenticated, isAuthorizing],
   )
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>

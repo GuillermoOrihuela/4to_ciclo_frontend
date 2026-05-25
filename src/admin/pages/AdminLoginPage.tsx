@@ -1,5 +1,7 @@
 import { useEffect, useState, type FormEvent } from 'react'
-import { useLocation, useNavigate } from 'react-router-dom'
+import { useNavigate } from 'react-router-dom'
+import { getStoredAuthUser } from '../../auth/AuthStore'
+import { getAllowedPath } from '../../auth/rolePermissions'
 import { useAuth } from '../../auth/useAuth'
 
 const MAX_LOGIN_ATTEMPTS = 12
@@ -75,8 +77,7 @@ function setStoredLoginAttempts(username: string, attempts: number) {
 
 export function AdminLoginPage() {
   const navigate = useNavigate()
-  const location = useLocation()
-  const { login, isAuthenticated } = useAuth()
+  const { currentUser, login, isAuthenticated, isAuthorizing } = useAuth()
 
   const [username, setUsername] = useState('')
   const [password, setPassword] = useState('')
@@ -90,10 +91,13 @@ export function AdminLoginPage() {
   }, [username])
 
   useEffect(() => {
-    if (isAuthenticated) {
-      navigate('/gestion/dashboard', { replace: true })
+    if (isAuthenticated && !isAuthorizing) {
+      const storedUser = getStoredAuthUser()
+      const nextPath = getAllowedPath(currentUser?.role ?? storedUser?.role, null)
+
+      navigate(nextPath === '/gestion/login' ? '/gestion/acceso-denegado' : nextPath, { replace: true })
     }
-  }, [isAuthenticated, navigate])
+  }, [currentUser?.role, isAuthenticated, isAuthorizing, navigate])
 
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
@@ -137,11 +141,6 @@ export function AdminLoginPage() {
 
     setStoredLoginAttempts(trimmedUsername, 0)
     setFailedAttempts(0)
-
-    const fromPath = (location.state as { from?: { pathname?: string } } | null)?.from
-      ?.pathname
-
-    navigate(fromPath ?? '/gestion/dashboard', { replace: true })
   }
 
   return (

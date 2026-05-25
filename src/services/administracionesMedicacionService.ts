@@ -9,6 +9,7 @@ export interface AdministracionMedicacion {
   id_admin?: number
   id_medicacion: number
   id_personal_entrega?: number | null
+  nombre_personal_entrega?: string | null
   fecha_hora_programada: string
   fecha_hora_real?: string | null
   cantidad_administrada: string

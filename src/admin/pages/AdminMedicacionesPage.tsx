@@ -8,6 +8,7 @@ import {
   type TipoMedicacion,
   type ViaAdministracion,
 } from '../../services/medicacionesService'
+import { useRoleAccess } from '../../auth/useRoleAccess'
 import { getPacientes, type Paciente } from '../../services/pacientesService'
 import { getRecetas, type RecetaPaciente } from '../../services/recetasService'
 import '../components/RelacionModal.css'
@@ -44,11 +45,13 @@ function toRecetaLabel(receta: RecetaPaciente) {
 }
 
 export function AdminMedicacionesPage() {
+  const { can } = useRoleAccess()
   const [medicaciones, setMedicaciones] = useState<MedicacionPaciente[]>([])
   const [pacientes, setPacientes] = useState<Paciente[]>([])
   const [recetas, setRecetas] = useState<RecetaPaciente[]>([])
   const [isLoading, setIsLoading] = useState(true)
   const [fetchError, setFetchError] = useState('')
+  const [busqueda, setBusqueda] = useState('')
 
   const [mostrarFormulario, setMostrarFormulario] = useState(false)
   const [formulario, setFormulario] = useState<MedicacionPaciente>(FORM_VACIO)
@@ -56,6 +59,9 @@ export function AdminMedicacionesPage() {
   const [guardando, setGuardando] = useState(false)
   const [eliminandoId, setEliminandoId] = useState<number | null>(null)
   const [formError, setFormError] = useState('')
+  const puedeCrear = can('medicaciones.create')
+  const puedeEditar = can('medicaciones.edit')
+  const puedeEliminar = can('medicaciones.delete')
 
   const pacientesMap = useMemo(
     () => new Map<number, string>(pacientes.map((paciente) => [paciente.id_paciente ?? 0, toPatientLabel(paciente)])),
@@ -66,6 +72,33 @@ export function AdminMedicacionesPage() {
     () => new Map<number, string>(recetas.map((receta) => [receta.id_receta ?? 0, toRecetaLabel(receta)])),
     [recetas],
   )
+
+  const recetasDelPacienteSeleccionado = useMemo(
+    () =>
+      formulario.id_paciente
+        ? recetas.filter(
+            (receta) => receta.id_paciente === formulario.id_paciente && typeof receta.id_receta === 'number',
+          )
+        : [],
+    [recetas, formulario.id_paciente],
+  )
+
+  const medicacionesFiltradas = useMemo(() => {
+    const termino = busqueda.trim().toLowerCase()
+
+    if (!termino) {
+      return medicaciones
+    }
+
+    return medicaciones.filter((medicacion) => {
+      const paciente = pacientes.find((item) => item.id_paciente === medicacion.id_paciente)
+      const textoPaciente = paciente
+        ? `${paciente.dni} ${paciente.nombres} ${paciente.apellidos}`.toLowerCase()
+        : ''
+
+      return textoPaciente.includes(termino)
+    })
+  }, [busqueda, medicaciones, pacientes])
 
   const cargarDatos = async () => {
     setIsLoading(true)
@@ -92,6 +125,10 @@ export function AdminMedicacionesPage() {
   }, [])
 
   const abrirCrear = () => {
+    if (!puedeCrear) {
+      return
+    }
+
     setFormulario(FORM_VACIO)
     setEditandoId(null)
     setFormError('')
@@ -99,6 +136,10 @@ export function AdminMedicacionesPage() {
   }
 
   const abrirEditar = (item: MedicacionPaciente) => {
+    if (!puedeEditar) {
+      return
+    }
+
     setFormulario({
       ...FORM_VACIO,
       ...item,
@@ -119,6 +160,11 @@ export function AdminMedicacionesPage() {
   }
 
   const guardar = async () => {
+    if ((editandoId === null && !puedeCrear) || (editandoId !== null && !puedeEditar)) {
+      setFormError('No tienes permisos para guardar medicaciones.')
+      return
+    }
+
     if (
       !formulario.id_paciente ||
       !formulario.nombre_medicamento.trim() ||
@@ -140,6 +186,16 @@ export function AdminMedicacionesPage() {
 
     if (!formulario.cantidad_disponible.trim()) {
       setFormError('Ingresa la cantidad disponible.')
+      return
+    }
+
+    if (
+      formulario.id_receta &&
+      !recetas.some(
+        (receta) => receta.id_receta === formulario.id_receta && receta.id_paciente === formulario.id_paciente,
+      )
+    ) {
+      setFormError('La receta seleccionada no corresponde al paciente elegido.')
       return
     }
 
@@ -171,6 +227,10 @@ export function AdminMedicacionesPage() {
   }
 
   const eliminar = async (id: number) => {
+    if (!puedeEliminar) {
+      return
+    }
+
     if (!window.confirm('¿Eliminar esta medicacion?')) return
 
     setEliminandoId(id)
@@ -189,9 +249,21 @@ export function AdminMedicacionesPage() {
     <section className="admin-page">
       <div className="admin-crud-header">
         <h2>Medicaciones de pacientes</h2>
-        <button className="admin-header__logout" onClick={abrirCrear} type="button">
-          Nueva medicacion
-        </button>
+        {puedeCrear && (
+          <button className="admin-header__logout" onClick={abrirCrear} type="button">
+            Nueva medicacion
+          </button>
+        )}
+      </div>
+
+      <div className="admin-crud-search">
+        <input
+          type="text"
+          className="admin-form-field admin-crud-search-input"
+          placeholder="Buscar por DNI, nombre o apellido"
+          value={busqueda}
+          onChange={(event) => setBusqueda(event.target.value)}
+        />
       </div>
 
       {isLoading ? (
@@ -212,7 +284,7 @@ export function AdminMedicacionesPage() {
             </tr>
           </thead>
           <tbody>
-            {medicaciones.map((item) => (
+            {medicacionesFiltradas.map((item) => (
               <tr key={item.id_medicacion ?? `${item.id_paciente}-${item.nombre_medicamento}-${item.fecha_ingreso}`}>
                 <td>{item.id_medicacion ?? '-'}</td>
                 <td>{pacientesMap.get(item.id_paciente) ?? `Paciente #${item.id_paciente}`}</td>
@@ -232,17 +304,21 @@ export function AdminMedicacionesPage() {
                 </td>
                 <td>{item.fecha_ingreso}</td>
                 <td className="admin-table-actions">
-                  <button className="admin-icon-btn admin-icon-btn--edit" onClick={() => abrirEditar(item)} type="button">
-                    ⚙️
-                  </button>
-                  <button
-                    className={`admin-icon-btn admin-icon-btn--delete${eliminandoId === item.id_medicacion ? ' admin-icon-btn--disabled' : ''}`}
-                    disabled={eliminandoId === item.id_medicacion || typeof item.id_medicacion !== 'number'}
-                    onClick={() => item.id_medicacion && void eliminar(item.id_medicacion)}
-                    type="button"
-                  >
-                    🗑️
-                  </button>
+                  {puedeEditar && (
+                    <button className="admin-icon-btn admin-icon-btn--edit" onClick={() => abrirEditar(item)} type="button">
+                      ⚙️
+                    </button>
+                  )}
+                  {puedeEliminar && (
+                    <button
+                      className={`admin-icon-btn admin-icon-btn--delete${eliminandoId === item.id_medicacion ? ' admin-icon-btn--disabled' : ''}`}
+                      disabled={eliminandoId === item.id_medicacion || typeof item.id_medicacion !== 'number'}
+                      onClick={() => item.id_medicacion && void eliminar(item.id_medicacion)}
+                      type="button"
+                    >
+                      🗑️
+                    </button>
+                  )}
                 </td>
               </tr>
             ))}
@@ -250,7 +326,7 @@ export function AdminMedicacionesPage() {
         </table>
       )}
 
-      {mostrarFormulario && (
+      {mostrarFormulario && (puedeCrear || puedeEditar) && (
         <div className="relacion-modal-overlay">
           <div className="relacion-modal-dialog med-modal-wide med-modal-xwide">
             <button className="relacion-modal-close" onClick={cerrarFormulario} type="button">
@@ -260,14 +336,20 @@ export function AdminMedicacionesPage() {
             <h3 className="relacion-modal-title">{editandoId !== null ? 'Editar medicacion' : 'Nueva medicacion'}</h3>
 
             <div className="admin-form-grid med-form-grid med-form-grid-3">
-              <div>
+              <div className="med-col-2">
                 <label className="admin-form-label" htmlFor="med-paciente">
                   Paciente
                 </label>
                 <select
                   className="admin-form-field"
                   id="med-paciente"
-                  onChange={(event) => setFormulario({ ...formulario, id_paciente: Number(event.target.value) })}
+                  onChange={(event) =>
+                    setFormulario({
+                      ...formulario,
+                      id_paciente: Number(event.target.value),
+                      id_receta: null,
+                    })
+                  }
                   value={formulario.id_paciente || ''}
                 >
                   <option value="">Seleccionar paciente</option>
@@ -281,12 +363,13 @@ export function AdminMedicacionesPage() {
                 </select>
               </div>
 
-              <div>
+              <div className="med-col-2">
                 <label className="admin-form-label" htmlFor="med-receta">
                   Receta (opcional)
                 </label>
                 <select
                   className="admin-form-field"
+                  disabled={!formulario.id_paciente}
                   id="med-receta"
                   onChange={(event) =>
                     setFormulario({
@@ -296,18 +379,16 @@ export function AdminMedicacionesPage() {
                   }
                   value={formulario.id_receta ?? ''}
                 >
-                  <option value="">Sin receta</option>
-                  {recetas
-                    .filter((receta) => typeof receta.id_receta === 'number')
-                    .map((receta) => (
-                      <option key={receta.id_receta} value={receta.id_receta}>
-                        {toRecetaLabel(receta)}
-                      </option>
-                    ))}
+                  <option value="">{formulario.id_paciente ? 'Sin receta' : 'Selecciona un paciente primero'}</option>
+                  {recetasDelPacienteSeleccionado.map((receta) => (
+                    <option key={receta.id_receta} value={receta.id_receta}>
+                      {toRecetaLabel(receta)}
+                    </option>
+                  ))}
                 </select>
               </div>
 
-              <div>
+              <div className="med-col-2">
                 <label className="admin-form-label" htmlFor="med-nombre">
                   Nombre medicamento
                 </label>
@@ -320,7 +401,7 @@ export function AdminMedicacionesPage() {
                 />
               </div>
 
-              <div>
+              <div className="med-col-1">
                 <label className="admin-form-label" htmlFor="med-tipo">
                   Tipo
                 </label>
@@ -338,7 +419,7 @@ export function AdminMedicacionesPage() {
                 </select>
               </div>
 
-              <div>
+              <div className="med-col-1">
                 <label className="admin-form-label" htmlFor="med-dosis">
                   Dosis
                 </label>
@@ -351,7 +432,7 @@ export function AdminMedicacionesPage() {
                 />
               </div>
 
-              <div>
+              <div className="med-col-1">
                 <label className="admin-form-label" htmlFor="med-frecuencia">
                   Frecuencia
                 </label>
@@ -364,7 +445,7 @@ export function AdminMedicacionesPage() {
                 />
               </div>
 
-              <div>
+              <div className="med-col-1">
                 <label className="admin-form-label" htmlFor="med-via">
                   Via administracion
                 </label>
@@ -382,7 +463,7 @@ export function AdminMedicacionesPage() {
                 </select>
               </div>
 
-              <div>
+              <div className="med-col-2">
                 <label className="admin-form-label" htmlFor="med-horarios">
                   Horarios aplicacion
                 </label>
@@ -396,7 +477,7 @@ export function AdminMedicacionesPage() {
                 />
               </div>
 
-              <div>
+              <div className="med-col-1">
                 <label className="admin-form-label" htmlFor="med-duracion">
                   Duracion (dias)
                 </label>
@@ -410,7 +491,7 @@ export function AdminMedicacionesPage() {
                 />
               </div>
 
-              <div>
+              <div className="med-col-1">
                 <label className="admin-form-label" htmlFor="med-cantidad">
                   Cantidad disponible
                 </label>
@@ -423,7 +504,7 @@ export function AdminMedicacionesPage() {
                 />
               </div>
 
-              <div>
+              <div className="med-col-1">
                 <label className="admin-form-label" htmlFor="med-unidad">
                   Unidad medida
                 </label>
@@ -436,7 +517,7 @@ export function AdminMedicacionesPage() {
                 />
               </div>
 
-              <div>
+              <div className="med-col-2">
                 <label className="admin-form-label" htmlFor="med-proveedor">
                   Proveedor/Familiar
                 </label>
@@ -449,7 +530,7 @@ export function AdminMedicacionesPage() {
                 />
               </div>
 
-              <div>
+              <div className="med-col-1">
                 <label className="admin-form-label" htmlFor="med-fecha-ingreso">
                   Fecha ingreso
                 </label>
@@ -462,7 +543,7 @@ export function AdminMedicacionesPage() {
                 />
               </div>
 
-              <div>
+              <div className="med-col-1">
                 <label className="admin-form-label" htmlFor="med-fecha-vencimiento">
                   Fecha vencimiento
                 </label>
@@ -475,7 +556,7 @@ export function AdminMedicacionesPage() {
                 />
               </div>
 
-              <div>
+              <div className="med-col-1">
                 <label className="admin-form-label" htmlFor="med-lote">
                   Lote
                 </label>

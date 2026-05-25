@@ -14,6 +14,7 @@ import {
 } from '../../services/horariosService'
 import { listTurnos, readTurnosCache, type TurnoListItem } from '../../services/turnosService'
 import { listUsuarios, readUsuariosCache, type UsuarioListItem } from '../../services/usuariosService'
+import { useRoleAccess } from '../../auth/useRoleAccess'
 import { formatDateYmd, getTodayDateYmd } from '../../utils/date'
 import '../components/RelacionModal.css'
 
@@ -421,6 +422,7 @@ function normalizeSearchText(value: string) {
 
 export function AdminHorariosPage() {
   const schedulePanelRef = useRef<HTMLElement | null>(null)
+  const { can } = useRoleAccess()
   const [viewMode, setViewMode] = useState<ViewMode>('semana')
   const [fechaReferencia, setFechaReferencia] = useState(getTodayDateYmd())
   const [horariosVista, setHorariosVista] = useState<HorarioListItem[]>([])
@@ -928,6 +930,10 @@ export function AdminHorariosPage() {
   }
 
   const abrirCrearEnSlot = (fecha: string, hour: number) => {
+    if (!can('horarios.create')) {
+      return
+    }
+
     const horaInicio = `${padHour(hour)}:00`
     const horaFin = hour === 23 ? '23:59' : `${padHour(hour + 1)}:00`
 
@@ -946,6 +952,10 @@ export function AdminHorariosPage() {
   }
 
   const abrirCrear = () => {
+    if (!can('horarios.create')) {
+      return
+    }
+
     setFormulario({
       ...FORM_VACIO,
       fecha: fechaReferencia,
@@ -958,6 +968,10 @@ export function AdminHorariosPage() {
   }
 
   const abrirEditar = (item: HorarioListItem) => {
+    if (!can('horarios.edit')) {
+      return
+    }
+
     const usuarioOption =
       typeof item.usuarioId === 'number'
         ? usuarioOpcionesFormulario.find((option) => option.id === item.usuarioId)
@@ -1313,6 +1327,11 @@ export function AdminHorariosPage() {
   }
 
   const guardar = async () => {
+    if ((editandoId === null && !can('horarios.create')) || (editandoId !== null && !can('horarios.edit'))) {
+      setFormError('No tienes permisos para guardar horarios.')
+      return
+    }
+
     if (!formulario.usuario) {
       setFormError('Selecciona un usuario.')
       return
@@ -1386,6 +1405,10 @@ export function AdminHorariosPage() {
   }
 
   const eliminar = async (id: number | string) => {
+    if (!can('horarios.delete')) {
+      return
+    }
+
     if (!confirm('¿Eliminar este horario?')) return
     try {
       await deleteHorario(id)
@@ -1427,9 +1450,11 @@ export function AdminHorariosPage() {
             </button>
           </div>
 
-          <button className="admin-header__logout" onClick={abrirCrear} type="button">
-            + Nuevo horario
-          </button>
+          {can('horarios.create') && (
+            <button className="admin-header__logout" onClick={abrirCrear} type="button">
+              + Nuevo horario
+            </button>
+          )}
         </div>
       </div>
 
@@ -1865,7 +1890,7 @@ export function AdminHorariosPage() {
                 <button className="admin-header__logout" disabled={guardando} onClick={cerrarFormulario} type="button">
                   Cancelar
                 </button>
-                {editandoId !== null && (
+                {editandoId !== null && can('horarios.delete') && (
                   <button
                     className="schedule-danger-btn"
                     disabled={guardando}

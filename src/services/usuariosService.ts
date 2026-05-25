@@ -27,6 +27,8 @@ type UsuariosApiResponse =
 
 export type UsuarioListItem = {
   id: number | string
+  userId?: number
+  personaId?: number
   nombres: string
   apellidos: string
   nombreCompleto: string
@@ -61,12 +63,16 @@ type UsuariosCacheRecord = {
 
 function mapUsuarioApiToListItem(usuario: UsuarioApi, index: number): UsuarioListItem {
   const id = usuario.id_persona ?? usuario.id ?? `row-${index}`
+  const userId = typeof usuario.id === 'number' ? usuario.id : undefined
+  const personaId = typeof usuario.id_persona === 'number' ? usuario.id_persona : undefined
   const nombres = usuario.nombres || ''
   const apellidos = usuario.apellidos || ''
   const nombreCompleto = `${nombres} ${apellidos}`.trim()
 
   return {
     id,
+    userId,
+    personaId,
     nombres,
     apellidos,
     nombreCompleto: nombreCompleto || usuario.usuario || 'Sin nombre',
@@ -165,6 +171,16 @@ export async function listUsuarios(options?: { forceRefresh?: boolean }): Promis
   const usuarios = mapUsuariosApiResponse(data)
   writeUsuariosCache(usuarios)
   return usuarios
+}
+
+export async function getUsuarioById(id: number | string): Promise<UsuarioListItem | null> {
+  const { data } = await apiClient.get<UsuarioApi>(`/usuarios/usuario/${id}/`)
+
+  if (!data || typeof data !== 'object') {
+    return null
+  }
+
+  return mapUsuarioApiToListItem(data, 0)
 }
 
 export async function createUsuario(body: UsuarioFormData): Promise<UsuarioListItem | null> {

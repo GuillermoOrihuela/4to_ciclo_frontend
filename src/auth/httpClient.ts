@@ -6,6 +6,7 @@ import {
   getStoredRefreshToken,
   storeAuthTokens,
 } from './AuthStore'
+import { getJwtRol } from '../services/jwtRolService'
 
 const API_BASE_URL = BACKEND_1_URL;
 
@@ -50,8 +51,10 @@ async function refreshAccessToken() {
     return null
   }
 
-  storeAuthTokens(data.access, data.refresh ?? refreshToken)
-  return data.access
+  const roleAwareAccessToken = await getJwtRol(data.access)
+
+  storeAuthTokens(roleAwareAccessToken, data.refresh ?? refreshToken)
+  return roleAwareAccessToken
 }
 
 export function setupAuthInterceptors(onUnauthorized: () => void) {

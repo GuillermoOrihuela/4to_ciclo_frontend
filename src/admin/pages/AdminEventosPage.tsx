@@ -7,7 +7,45 @@ import {
   eliminarEvento,
   type Evento,
 } from '../../services/eventosService';
+import { useRoleAccess } from '../../auth/useRoleAccess';
+import { getPacientes, type Paciente } from '../../services/pacientesService';
+import { exportDetailPdf } from '../../utils/pdf';
 import '../components/RelacionModal.css';
+import './style.css/AdminHistoriasClinicasPage.css';
+
+const formatearFechaHora = (valor?: string) => {
+  if (!valor) {
+    return 'No registrada';
+  }
+
+  const fecha = new Date(valor);
+
+  if (Number.isNaN(fecha.getTime())) {
+    return valor;
+  }
+
+  return fecha.toLocaleString('es-PE', {
+    day: '2-digit',
+    month: '2-digit',
+    year: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+  });
+};
+
+const formatearHora = (hora?: string) => (hora ? hora.slice(0, 5) : 'No registrada');
+
+const obtenerOpcionesPacientes = (pacientes: Paciente[], texto: string) => {
+  const termino = texto.trim().toLowerCase();
+
+  if (!termino) {
+    return [];
+  }
+
+  return pacientes.filter((paciente) => (
+    `${paciente.dni} ${paciente.nombres} ${paciente.apellidos}`.toLowerCase().includes(termino)
+  ));
+};
 
 const FORM_VACIO: Evento = {
   id_paciente: 0,
@@ -19,9 +57,12 @@ const FORM_VACIO: Evento = {
   hora_evento: '',
 };
 
-import { getPacientes, type Paciente } from '../../services/pacientesService';
 export default function AdminEventosPage() {
+  const { can } = useRoleAccess();
   const [eventos, setEventos] = useState<Evento[]>([]);
+  const [busquedaTabla, setBusquedaTabla] = useState('');
+  const [opcionesBusqueda, setOpcionesBusqueda] = useState<Paciente[]>([]);
+  const [pacienteSeleccionado, setPacienteSeleccionado] = useState<Paciente | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [fetchError, setFetchError] = useState('');
   const [formulario, setFormulario] = useState<Evento>(FORM_VACIO);
@@ -35,10 +76,18 @@ export default function AdminEventosPage() {
   const [mostrarOpciones, setMostrarOpciones] = useState(false);
   // Estado para modal de ver
   const [mostrarVer, setMostrarVer] = useState<{open: boolean, evento?: Evento}>({open: false});
+  const puedeCrear = can('eventos.create');
+  const puedeEditar = can('eventos.edit');
+  const puedeEliminar = can('eventos.delete');
+
+  const eventosPacienteSeleccionado = pacienteSeleccionado
+    ? eventos.filter((evento) => evento.id_paciente === pacienteSeleccionado.id_paciente)
+    : [];
 
   const cargarEventos = async () => {
     setIsLoading(true);
     setFetchError('');
+
     try {
       const res = await getEventos();
       setEventos(res.data);
@@ -50,11 +99,18 @@ export default function AdminEventosPage() {
   };
 
   useEffect(() => {
-    cargarEventos();
     getPacientes().then(res => setPacientes(res.data)).catch(() => setPacientes([]));
   }, []);
 
+  useEffect(() => {
+    cargarEventos();
+  }, []);
+
   const abrirCrear = () => {
+    if (!puedeCrear) {
+      return;
+    }
+
     setFormulario(FORM_VACIO);
     setEditandoId(null);
     setFormError('');
@@ -63,12 +119,72 @@ export default function AdminEventosPage() {
   };
 
   const abrirEditar = (evento: Evento) => {
+    if (!puedeEditar) {
+      return;
+    }
+
     setFormulario(evento);
     setEditandoId(evento.id_evento ?? null);
     setFormError('');
     const p = pacientes.find(p => p.id_paciente === evento.id_paciente);
     setBusquedaPaciente(p ? `${p.dni} - ${p.nombres} ${p.apellidos}` : '');
     setMostrarFormulario(true);
+  };
+
+  const obtenerPacienteEvento = (evento: Evento) => (
+    pacientes.find((paciente) => paciente.id_paciente === evento.id_paciente) ?? null
+  );
+
+  const exportarEventosPacientePdf = () => {
+    if (!pacienteSeleccionado || eventosPacienteSeleccionado.length === 0) {
+      return;
+    }
+
+    if (!window.confirm('Se descargará el reporte PDF del paciente. ¿Desea continuar?')) {
+      return;
+    }
+
+    exportDetailPdf({
+      fileName: `eventos-paciente-${pacienteSeleccionado.id_paciente ?? 'detalle'}.pdf`,
+      title: 'Reporte de eventos e incidentes por paciente',
+      detailsTitle: 'Identificación del paciente',
+      details: [
+        { label: 'Paciente', value: `${pacienteSeleccionado.nombres} ${pacienteSeleccionado.apellidos}`.trim() || 'No registrado' },
+        { label: 'DNI', value: pacienteSeleccionado.dni || 'No registrado' },
+        { label: 'Fecha de nacimiento', value: pacienteSeleccionado.fecha_nacimiento || 'No registrado' },
+        { label: 'Sexo', value: pacienteSeleccionado.sexo || 'No registrado' },
+        { label: 'Estado del paciente', value: pacienteSeleccionado.estado_paciente || 'No registrado' },
+        { label: 'Dirección', value: pacienteSeleccionado.direccion || 'No registrado' },
+        { label: 'Distrito', value: pacienteSeleccionado.distrito || 'No registrado' },
+        { label: 'Ciudad', value: pacienteSeleccionado.ciudad || 'No registrado' },
+        { label: 'Total de eventos', value: String(eventosPacienteSeleccionado.length) },
+        { label: 'Fecha de emisión del reporte', value: formatearFechaHora(new Date().toISOString()) },
+      ],
+      relatedTitle: 'Eventos e incidentes',
+      relatedItems: eventosPacienteSeleccionado.map((evento, indice) => ({
+        title: `Evento ${indice + 1}`,
+        lines: [],
+        sections: [
+          {
+            title: 'Datos del evento',
+            lines: [
+              `Tipo de evento: ${evento.tipo_evento || 'No registrado'}`,
+              `Gravedad: ${evento.gravedad || 'No registrada'}`,
+              `Fecha del evento: ${evento.fecha_evento || 'No registrada'}`,
+              `Hora del evento: ${formatearHora(evento.hora_evento)}`,
+            ],
+          },
+          {
+            title: 'Detalle y acciones',
+            lines: [
+              `Descripción: ${evento.descripcion || 'No registrada'}`,
+              `Acciones tomadas: ${evento.acciones_tomadas || 'No registradas'}`,
+            ],
+          },
+        ],
+      })),
+      emptyRelatedText: 'No hay eventos registrados para este paciente.',
+    });
   };
 
 
@@ -79,6 +195,11 @@ export default function AdminEventosPage() {
   };
 
   const guardar = async () => {
+    if ((editandoId === null && !puedeCrear) || (editandoId !== null && !puedeEditar)) {
+      setFormError('No tienes permisos para guardar eventos.');
+      return;
+    }
+
     const pacienteValido = pacientes.some(p => p.id_paciente === formulario.id_paciente);
     if (!pacienteValido || !formulario.tipo_evento || !formulario.descripcion || !formulario.acciones_tomadas || !formulario.gravedad || !formulario.fecha_evento || !formulario.hora_evento) {
       setFormError('Completa todos los campos obligatorios.');
@@ -94,6 +215,11 @@ export default function AdminEventosPage() {
         await actualizarEvento(editandoId, payload);
       } else {
         await crearEvento(payload);
+        const paciente = pacientes.find(p => p.id_paciente === payload.id_paciente);
+        if (paciente) {
+          setPacienteSeleccionado(paciente);
+          setBusquedaTabla(`${paciente.dni} - ${paciente.nombres} ${paciente.apellidos}`);
+        }
       }
       await cargarEventos();
       cerrarFormulario();
@@ -105,6 +231,10 @@ export default function AdminEventosPage() {
   };
 
   const eliminar = async (id: number) => {
+    if (!puedeEliminar) {
+      return;
+    }
+
     if (!window.confirm('¿Eliminar este evento?')) return;
     setEliminandoId(id);
     try {
@@ -119,12 +249,64 @@ export default function AdminEventosPage() {
 
   return (
     <section className="admin-page">
-      <div className="admin-crud-header">
-        <h2>Eventos e incidentes</h2>
-        <button className="admin-header__logout" onClick={abrirCrear} type="button" title="Nuevo evento">
-          <img src={PlusIcon} alt="Crear" style={{ width: 20, marginRight: 6, verticalAlign: 'middle' }} />
-          Nuevo evento
-        </button>
+      <div className="admin-historias-header">
+        <h2 className="admin-historias-title">Eventos e incidentes</h2>
+        <div className="admin-historias-busqueda">
+          <input
+            type="text"
+            className="admin-form-field admin-historias-busqueda-input"
+            placeholder="Buscar paciente por DNI o nombre"
+            value={busquedaTabla}
+            onChange={e => {
+              const valor = e.target.value;
+              setBusquedaTabla(valor);
+              setOpcionesBusqueda(obtenerOpcionesPacientes(pacientes, valor));
+              if (!valor.trim()) {
+                setPacienteSeleccionado(null);
+              }
+            }}
+            onFocus={() => setOpcionesBusqueda(obtenerOpcionesPacientes(pacientes, busquedaTabla))}
+            autoComplete="off"
+          />
+          {opcionesBusqueda.length > 0 && (
+            <ul className="admin-historias-busqueda-opciones">
+              {opcionesBusqueda.map((paciente) => (
+                <li
+                  key={paciente.id_paciente}
+                  className="admin-historias-busqueda-opcion"
+                  onMouseDown={() => {
+                    setPacienteSeleccionado(paciente);
+                    setBusquedaTabla(`${paciente.dni} - ${paciente.nombres} ${paciente.apellidos}`);
+                    setOpcionesBusqueda([]);
+                  }}
+                >
+                  {paciente.dni} - {paciente.nombres} {paciente.apellidos}
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+      </div>
+      <div className="admin-historias-toolbar">
+        <div className="admin-historias-btn-nuevo">
+          {puedeCrear && (
+            <button className="admin-header__logout admin-historias-create-btn" onClick={abrirCrear} type="button" title="Nuevo evento">
+              <img src={PlusIcon} alt="Crear" style={{ width: 20, marginRight: 6, verticalAlign: 'middle' }} />
+              Nuevo evento
+            </button>
+          )}
+        </div>
+        <div className="admin-historias-report-actions">
+          <button
+            type="button"
+            className="admin-export-btn admin-historias-export-btn"
+            onClick={exportarEventosPacientePdf}
+            disabled={!pacienteSeleccionado || eventosPacienteSeleccionado.length === 0}
+            title={!pacienteSeleccionado ? 'Selecciona un paciente para exportar sus eventos' : undefined}
+          >
+            Descargar reporte PDF
+          </button>
+        </div>
       </div>
       {isLoading ? (
         <p>Cargando...</p>
@@ -151,7 +333,7 @@ export default function AdminEventosPage() {
                 <td>{evento.id_evento}</td>
                 <td>{
                   (() => {
-                    const paciente = pacientes.find(p => p.id_paciente === evento.id_paciente);
+                    const paciente = obtenerPacienteEvento(evento);
                     return paciente
                       ? `${paciente.dni} - ${paciente.nombres} ${paciente.apellidos}`
                       : evento.id_paciente;
@@ -172,23 +354,27 @@ export default function AdminEventosPage() {
                   >
                     <span role="img" aria-label="ver">👁️</span>
                   </button>
-                  <button
-                    title="Editar evento"
-                    className="admin-icon-btn admin-icon-btn--edit"
-                    onClick={() => abrirEditar(evento)}
-                    type="button"
-                  >
-                    <span role="img" aria-label="editar">⚙️</span>
-                  </button>
-                  <button
-                    title="Eliminar evento"
-                    className={`admin-icon-btn admin-icon-btn--delete${eliminandoId === evento.id_evento ? ' admin-icon-btn--disabled' : ''}`}
-                    onClick={() => eliminar(evento.id_evento!)}
-                    disabled={eliminandoId === evento.id_evento}
-                    type="button"
-                  >
-                    <span role="img" aria-label="eliminar">🗑️</span>
-                  </button>
+                  {puedeEditar && (
+                    <button
+                      title="Editar evento"
+                      className="admin-icon-btn admin-icon-btn--edit"
+                      onClick={() => abrirEditar(evento)}
+                      type="button"
+                    >
+                      <span role="img" aria-label="editar">⚙️</span>
+                    </button>
+                  )}
+                  {puedeEliminar && (
+                    <button
+                      title="Eliminar evento"
+                      className={`admin-icon-btn admin-icon-btn--delete${eliminandoId === evento.id_evento ? ' admin-icon-btn--disabled' : ''}`}
+                      onClick={() => eliminar(evento.id_evento!)}
+                      disabled={eliminandoId === evento.id_evento}
+                      type="button"
+                    >
+                      <span role="img" aria-label="eliminar">🗑️</span>
+                    </button>
+                  )}
                 </td>
               </tr>
             ))}
@@ -205,7 +391,7 @@ export default function AdminEventosPage() {
               <div><b>ID:</b> {mostrarVer.evento.id_evento}</div>
               <div><b>Paciente:</b> {
                 (() => {
-                  const paciente = pacientes.find(p => p.id_paciente === mostrarVer.evento?.id_paciente);
+                  const paciente = obtenerPacienteEvento(mostrarVer.evento);
                   return paciente
                     ? `${paciente.dni} - ${paciente.nombres} ${paciente.apellidos}`
                     : mostrarVer.evento?.id_paciente;
@@ -222,7 +408,7 @@ export default function AdminEventosPage() {
         </div>
       )}
 
-      {mostrarFormulario && (
+      {mostrarFormulario && (puedeCrear || puedeEditar) && (
         <div className="relacion-modal-overlay">
           <div className="relacion-modal-dialog" style={{ maxWidth: 600 }}>
             <button className="relacion-modal-close" onClick={cerrarFormulario} type="button">✖</button>

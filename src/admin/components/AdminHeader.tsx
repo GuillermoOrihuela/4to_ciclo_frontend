@@ -12,6 +12,7 @@ const titleMap: Record<string, string> = {
   '/gestion/recetas': 'Recetas',
   '/gestion/medicaciones': 'Medicaciones',
   '/gestion/administraciones': 'Administraciones',
+  '/gestion/reportes': 'Reportes',
 }
 
 export function AdminHeader({ onToggleSidebar }: AdminHeaderProps) {

@@ -1,6 +1,8 @@
 import { lazy, Suspense } from 'react'
 import { Navigate, Route, Routes } from 'react-router-dom'
 import { ProtectedRoute } from './auth/ProtectedRoute.tsx'
+import { useAuth } from './auth/useAuth.ts'
+import { getFirstAllowedPath } from './auth/rolePermissions.ts'
 
 const AdminLayout = lazy(() =>
   import('./admin/layout/AdminLayout.tsx').then((module) => ({ default: module.AdminLayout })),
@@ -10,6 +12,9 @@ const AdminActivitiesPage = lazy(() =>
 )
 const AdminDashboardPage = lazy(() =>
   import('./admin/pages/AdminDashboardPage.tsx').then((module) => ({ default: module.AdminDashboardPage })),
+)
+const AdminAccessDeniedPage = lazy(() =>
+  import('./admin/pages/AdminAccessDeniedPage.tsx').then((module) => ({ default: module.AdminAccessDeniedPage })),
 )
 const AdminHorariosPage = lazy(() =>
   import('./admin/pages/AdminHorariosPage.tsx').then((module) => ({ default: module.AdminHorariosPage })),
@@ -40,6 +45,9 @@ const AdminMedicacionesPage = lazy(() =>
 const AdminAdministracionesPage = lazy(() =>
   import('./admin/pages/AdminAdministracionesPage.tsx').then((module) => ({ default: module.AdminAdministracionesPage })),
 )
+const AdminReportesPage = lazy(() =>
+  import('./admin/pages/AdminReportesPage.tsx').then((module) => ({ default: module.AdminReportesPage })),
+)
 const PublicLayout = lazy(() =>
   import('./public/layout/PublicLayout.tsx').then((module) => ({ default: module.PublicLayout })),
 )
@@ -58,6 +66,18 @@ const ServicesPage = lazy(() =>
 
 function RouteFallback() {
   return <p>Cargando...</p>
+}
+
+function AdminIndexRedirect() {
+  const { currentUser, isAuthorizing } = useAuth()
+
+  if (isAuthorizing) {
+    return <p>Cargando permisos...</p>
+  }
+
+  const nextPath = getFirstAllowedPath(currentUser?.role)
+
+  return <Navigate replace to={nextPath === '/gestion/login' ? '/gestion/acceso-denegado' : nextPath} />
 }
 
 function App() {
@@ -82,19 +102,21 @@ function App() {
           }
           path="/gestion"
         >
-          <Route element={<Navigate replace to="dashboard" />} index />
-          <Route element={<AdminDashboardPage />} path="dashboard" />
-          <Route element={<AdminResidentsPage />} path="residentes" />
-          <Route element={<AdminActivitiesPage />} path="actividades" />
-          <Route element={<AdminTurnosPage />} path="turnos" />
-          <Route element={<AdminHorariosPage />} path="horarios" />
-          <Route element={<AdminHistoriasClinicasPage />} path="historias-clinicas" />
-          <Route element={<AdminEventosPage />} path="eventos" />
-          <Route element={<AdminPacientesPage />} path="pacientes" />
-          <Route element={<AdminFamiliaresPage />} path="familiares" />
-          <Route element={<AdminRecetasPage />} path="recetas" />
-          <Route element={<AdminMedicacionesPage />} path="medicaciones" />
-          <Route element={<AdminAdministracionesPage />} path="administraciones" />
+          <Route element={<AdminIndexRedirect />} index />
+          <Route element={<ProtectedRoute routeKey="dashboard"><AdminDashboardPage /></ProtectedRoute>} path="dashboard" />
+          <Route element={<ProtectedRoute routeKey="usuarios"><AdminResidentsPage /></ProtectedRoute>} path="residentes" />
+          <Route element={<ProtectedRoute routeKey="actividades"><AdminActivitiesPage /></ProtectedRoute>} path="actividades" />
+          <Route element={<ProtectedRoute routeKey="turnos"><AdminTurnosPage /></ProtectedRoute>} path="turnos" />
+          <Route element={<ProtectedRoute routeKey="horarios"><AdminHorariosPage /></ProtectedRoute>} path="horarios" />
+          <Route element={<ProtectedRoute routeKey="historiasClinicas"><AdminHistoriasClinicasPage /></ProtectedRoute>} path="historias-clinicas" />
+          <Route element={<ProtectedRoute routeKey="eventos"><AdminEventosPage /></ProtectedRoute>} path="eventos" />
+          <Route element={<ProtectedRoute routeKey="pacientes"><AdminPacientesPage /></ProtectedRoute>} path="pacientes" />
+          <Route element={<ProtectedRoute routeKey="familiares"><AdminFamiliaresPage /></ProtectedRoute>} path="familiares" />
+          <Route element={<ProtectedRoute routeKey="recetas"><AdminRecetasPage /></ProtectedRoute>} path="recetas" />
+          <Route element={<ProtectedRoute routeKey="medicaciones"><AdminMedicacionesPage /></ProtectedRoute>} path="medicaciones" />
+          <Route element={<ProtectedRoute routeKey="administraciones"><AdminAdministracionesPage /></ProtectedRoute>} path="administraciones" />
+          <Route element={<ProtectedRoute routeKey="reportes"><AdminReportesPage /></ProtectedRoute>} path="reportes" />
+          <Route element={<AdminAccessDeniedPage />} path="acceso-denegado" />
         </Route>
 
         <Route element={<Navigate replace to="/" />} path="*" />

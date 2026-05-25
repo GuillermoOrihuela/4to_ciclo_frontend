@@ -7,6 +7,7 @@ import {
   type EstadoReceta,
   type RecetaPaciente,
 } from '../../services/recetasService'
+import { useRoleAccess } from '../../auth/useRoleAccess'
 import { getPacientes, type Paciente } from '../../services/pacientesService'
 import '../components/RelacionModal.css'
 import './style.css/AdminRecetasPage.css'
@@ -27,10 +28,12 @@ function toPatientLabel(paciente: Paciente) {
 }
 
 export function AdminRecetasPage() {
+  const { can } = useRoleAccess()
   const [recetas, setRecetas] = useState<RecetaPaciente[]>([])
   const [pacientes, setPacientes] = useState<Paciente[]>([])
   const [isLoading, setIsLoading] = useState(true)
   const [fetchError, setFetchError] = useState('')
+  const [busqueda, setBusqueda] = useState('')
 
   const [mostrarFormulario, setMostrarFormulario] = useState(false)
   const [formulario, setFormulario] = useState<RecetaPaciente>(FORM_VACIO)
@@ -38,11 +41,31 @@ export function AdminRecetasPage() {
   const [guardando, setGuardando] = useState(false)
   const [eliminandoId, setEliminandoId] = useState<number | null>(null)
   const [formError, setFormError] = useState('')
+  const puedeCrear = can('recetas.create')
+  const puedeEditar = can('recetas.edit')
+  const puedeEliminar = can('recetas.delete')
 
   const pacientesMap = useMemo(
     () => new Map<number, string>(pacientes.map((paciente) => [paciente.id_paciente ?? 0, toPatientLabel(paciente)])),
     [pacientes],
   )
+
+  const recetasFiltradas = useMemo(() => {
+    const termino = busqueda.trim().toLowerCase()
+
+    if (!termino) {
+      return recetas
+    }
+
+    return recetas.filter((receta) => {
+      const paciente = pacientes.find((item) => item.id_paciente === receta.id_paciente)
+      const textoPaciente = paciente
+        ? `${paciente.dni} ${paciente.nombres} ${paciente.apellidos}`.toLowerCase()
+        : ''
+
+      return textoPaciente.includes(termino)
+    })
+  }, [busqueda, pacientes, recetas])
 
   const cargarDatos = async () => {
     setIsLoading(true)
@@ -64,6 +87,10 @@ export function AdminRecetasPage() {
   }, [])
 
   const abrirCrear = () => {
+    if (!puedeCrear) {
+      return
+    }
+
     setFormulario(FORM_VACIO)
     setEditandoId(null)
     setFormError('')
@@ -71,6 +98,10 @@ export function AdminRecetasPage() {
   }
 
   const abrirEditar = (item: RecetaPaciente) => {
+    if (!puedeEditar) {
+      return
+    }
+
     setFormulario({ ...FORM_VACIO, ...item })
     setEditandoId(item.id_receta ?? null)
     setFormError('')
@@ -84,6 +115,11 @@ export function AdminRecetasPage() {
   }
 
   const guardar = async () => {
+    if ((editandoId === null && !puedeCrear) || (editandoId !== null && !puedeEditar)) {
+      setFormError('No tienes permisos para guardar recetas.')
+      return
+    }
+
     if (
       !formulario.id_paciente ||
       !formulario.medico_prescriptor.trim() ||
@@ -115,6 +151,10 @@ export function AdminRecetasPage() {
   }
 
   const eliminar = async (id: number) => {
+    if (!puedeEliminar) {
+      return
+    }
+
     if (!window.confirm('¿Eliminar esta receta?')) return
 
     setEliminandoId(id)
@@ -133,9 +173,21 @@ export function AdminRecetasPage() {
     <section className="admin-page">
       <div className="admin-crud-header">
         <h2>Recetas medicas</h2>
-        <button className="admin-header__logout" onClick={abrirCrear} type="button">
-          Nueva receta
-        </button>
+        {puedeCrear && (
+          <button className="admin-header__logout" onClick={abrirCrear} type="button">
+            Nueva receta
+          </button>
+        )}
+      </div>
+
+      <div className="admin-crud-search">
+        <input
+          type="text"
+          className="admin-form-field admin-crud-search-input"
+          placeholder="Buscar por DNI, nombre o apellido"
+          value={busqueda}
+          onChange={(event) => setBusqueda(event.target.value)}
+        />
       </div>
 
       {isLoading ? (
@@ -156,7 +208,7 @@ export function AdminRecetasPage() {
             </tr>
           </thead>
           <tbody>
-            {recetas.map((item) => (
+            {recetasFiltradas.map((item) => (
               <tr key={item.id_receta ?? `${item.id_paciente}-${item.fecha_prescripcion}-${item.medico_prescriptor}`}>
                 <td>{item.id_receta ?? '-'}</td>
                 <td>{pacientesMap.get(item.id_paciente) ?? `Paciente #${item.id_paciente}`}</td>
@@ -167,17 +219,21 @@ export function AdminRecetasPage() {
                   <span className={`med-status med-status--${item.estado.toLowerCase()}`}>{item.estado}</span>
                 </td>
                 <td className="admin-table-actions">
-                  <button className="admin-icon-btn admin-icon-btn--edit" onClick={() => abrirEditar(item)} type="button">
-                    ⚙️
-                  </button>
-                  <button
-                    className={`admin-icon-btn admin-icon-btn--delete${eliminandoId === item.id_receta ? ' admin-icon-btn--disabled' : ''}`}
-                    disabled={eliminandoId === item.id_receta || typeof item.id_receta !== 'number'}
-                    onClick={() => item.id_receta && void eliminar(item.id_receta)}
-                    type="button"
-                  >
-                    🗑️
-                  </button>
+                  {puedeEditar && (
+                    <button className="admin-icon-btn admin-icon-btn--edit" onClick={() => abrirEditar(item)} type="button">
+                      ⚙️
+                    </button>
+                  )}
+                  {puedeEliminar && (
+                    <button
+                      className={`admin-icon-btn admin-icon-btn--delete${eliminandoId === item.id_receta ? ' admin-icon-btn--disabled' : ''}`}
+                      disabled={eliminandoId === item.id_receta || typeof item.id_receta !== 'number'}
+                      onClick={() => item.id_receta && void eliminar(item.id_receta)}
+                      type="button"
+                    >
+                      🗑️
+                    </button>
+                  )}
                 </td>
               </tr>
             ))}
@@ -185,7 +241,7 @@ export function AdminRecetasPage() {
         </table>
       )}
 
-      {mostrarFormulario && (
+      {mostrarFormulario && (puedeCrear || puedeEditar) && (
         <div className="relacion-modal-overlay">
           <div className="relacion-modal-dialog med-modal-wide">
             <button className="relacion-modal-close" onClick={cerrarFormulario} type="button">

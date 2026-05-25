@@ -4,19 +4,50 @@
   max-width: 1040px;
 }
 
-.med-form-grid-3 {
+.admin-form-grid.med-form-grid-3 {
   grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-auto-flow: row dense;
 }
 
-@media (max-width: 960px) {
-  .med-form-grid-3 {
-    grid-template-columns: 1fr 1fr;
-  }
+.med-form-grid-3 > div {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  min-width: 0;
+}
+
+.med-form-grid-3 .admin-form-label {
+  display: block;
+  margin: 0;
+  line-height: 1.2;
+}
+
+.med-form-grid-3 .admin-form-field {
+  margin: 0;
+  width: 100%;
+  box-sizing: border-box;
+}
+
+.med-form-grid-3 .med-col-1 {
+  grid-column: span 1;
+}
+
+.med-form-grid-3 .med-col-2 {
+  grid-column: span 2;
+}
+
+.med-form-grid-3 .med-form-col-full {
+  gap: 0.45rem;
 }
 
 @media (max-width: 700px) {
-  .med-form-grid-3 {
+  .admin-form-grid.med-form-grid-3 {
     grid-template-columns: 1fr;
+  }
+
+  .med-form-grid-3 .med-col-1,
+  .med-form-grid-3 .med-col-2 {
+    grid-column: span 1;
   }
 }
 

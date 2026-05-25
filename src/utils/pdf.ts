@@ -8,6 +8,12 @@ interface PdfField {
 interface PdfRelatedItem {
   title: string;
   lines: string[];
+  sections?: PdfRelatedSection[];
+}
+
+interface PdfRelatedSection {
+  title: string;
+  lines: string[];
 }
 
 interface PdfExportConfig {
@@ -29,61 +35,128 @@ function ensureSpace(doc: jsPDF, cursorY: number, requiredHeight: number, margin
   return margin;
 }
 
+function drawHeader(doc: jsPDF, title: string, margin: number, pageWidth: number) {
+  doc.setFillColor(18, 76, 102);
+  doc.roundedRect(margin, margin, pageWidth - margin * 2, 24, 4, 4, 'F');
+  doc.setTextColor(255, 255, 255);
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(19);
+  doc.text(title, margin + 8, margin + 11);
+  doc.setFont('helvetica', 'normal');
+  doc.setFontSize(9);
+  doc.text('Reporte generado automaticamente', margin + 8, margin + 18);
+  doc.setTextColor(33, 37, 41);
+}
+
+function drawSectionTitle(doc: jsPDF, title: string, margin: number, cursorY: number, contentWidth: number) {
+  doc.setFillColor(232, 241, 245);
+  doc.roundedRect(margin, cursorY, contentWidth, 9, 2, 2, 'F');
+  doc.setTextColor(18, 76, 102);
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(12);
+  doc.text(title, margin + 4, cursorY + 6);
+  doc.setTextColor(33, 37, 41);
+}
+
+function drawInfoCard(
+  doc: jsPDF,
+  lines: string[],
+  margin: number,
+  cursorY: number,
+  contentWidth: number,
+  pageHeight: number,
+) {
+  const textLines = lines.flatMap((line) => doc.splitTextToSize(line, contentWidth - 12));
+  const cardHeight = Math.max(16, textLines.length * 5 + 10);
+  const nextY = ensureSpace(doc, cursorY, cardHeight, margin, pageHeight);
+
+  doc.setDrawColor(214, 226, 232);
+  doc.setFillColor(250, 252, 252);
+  doc.roundedRect(margin, nextY, contentWidth, cardHeight, 3, 3, 'FD');
+  doc.setFont('helvetica', 'normal');
+  doc.setFontSize(10);
+  doc.text(textLines, margin + 6, nextY + 8);
+
+  return nextY + cardHeight + 4;
+}
+
 export function exportDetailPdf(config: PdfExportConfig) {
   const doc = new jsPDF();
-  const margin = 16;
+  const margin = 10;
   const pageWidth = doc.internal.pageSize.getWidth();
   const pageHeight = doc.internal.pageSize.getHeight();
   const contentWidth = pageWidth - margin * 2;
   let cursorY = margin;
 
-  doc.setFont('helvetica', 'bold');
-  doc.setFontSize(18);
-  doc.text(config.title, margin, cursorY);
-  cursorY += 10;
+  drawHeader(doc, config.title, margin, pageWidth);
+  cursorY += 32;
 
-  doc.setFont('helvetica', 'bold');
-  doc.setFontSize(13);
-  doc.text(config.detailsTitle, margin, cursorY);
-  cursorY += 8;
+  cursorY = ensureSpace(doc, cursorY, 18, margin, pageHeight);
+  drawSectionTitle(doc, config.detailsTitle, margin, cursorY, contentWidth);
+  cursorY += 13;
 
-  doc.setFontSize(10);
-  config.details.forEach((field) => {
-    const lines = doc.splitTextToSize(`${field.label}: ${field.value}`, contentWidth);
-    cursorY = ensureSpace(doc, cursorY, lines.length * 5 + 2, margin, pageHeight);
-    doc.setFont('helvetica', 'normal');
-    doc.text(lines, margin, cursorY);
-    cursorY += lines.length * 5 + 2;
-  });
+  const detailLines = config.details.map((field) => `${field.label}: ${field.value}`);
+  cursorY = drawInfoCard(doc, detailLines, margin, cursorY, contentWidth, pageHeight);
 
-  cursorY += 4;
-  cursorY = ensureSpace(doc, cursorY, 10, margin, pageHeight);
-  doc.setFont('helvetica', 'bold');
-  doc.setFontSize(13);
-  doc.text(config.relatedTitle, margin, cursorY);
-  cursorY += 8;
+  cursorY = ensureSpace(doc, cursorY, 18, margin, pageHeight);
+  drawSectionTitle(doc, config.relatedTitle, margin, cursorY, contentWidth);
+  cursorY += 13;
 
-  doc.setFontSize(10);
   if (config.relatedItems.length === 0) {
-    doc.setFont('helvetica', 'normal');
-    doc.text(config.emptyRelatedText, margin, cursorY);
+    cursorY = drawInfoCard(doc, [config.emptyRelatedText], margin, cursorY, contentWidth, pageHeight);
   } else {
     config.relatedItems.forEach((item, index) => {
-      const blockLines = [item.title, ...item.lines].flatMap((line) => doc.splitTextToSize(line, contentWidth - 4));
-      cursorY = ensureSpace(doc, cursorY, blockLines.length * 5 + 8, margin, pageHeight);
+      const estimatedLines = item.sections && item.sections.length > 0
+        ? item.sections.flatMap((section) => [section.title, ...section.lines]).flatMap((line) => doc.splitTextToSize(line, contentWidth - 18))
+        : item.lines.flatMap((line) => doc.splitTextToSize(line, contentWidth - 12));
+      const hasTitle = item.title.trim().length > 0;
+      const blockHeight = Math.max(24, estimatedLines.length * 5 + (item.sections && item.sections.length > 0 ? item.sections.length * 7 : 0) + (hasTitle ? 16 : 10));
+      cursorY = ensureSpace(doc, cursorY, blockHeight, margin, pageHeight);
 
-      doc.setFont('helvetica', 'bold');
-      doc.text(`${index + 1}. ${item.title}`, margin, cursorY);
-      cursorY += 5;
+      doc.setDrawColor(214, 226, 232);
+      doc.setFillColor(255, 255, 255);
+      doc.roundedRect(margin, cursorY, contentWidth, blockHeight, 4, 4, 'FD');
+      let blockCursorY = cursorY + 10;
 
-      doc.setFont('helvetica', 'normal');
-      item.lines.forEach((line) => {
-        const wrappedLines = doc.splitTextToSize(line, contentWidth - 4);
-        doc.text(wrappedLines, margin + 4, cursorY);
-        cursorY += wrappedLines.length * 5;
-      });
+      if (hasTitle) {
+        doc.setFont('helvetica', 'bold');
+        doc.setFontSize(11);
+        doc.setTextColor(18, 76, 102);
+        doc.text(`${index + 1}. ${item.title}`, margin + 4, cursorY + 8);
+        doc.setTextColor(33, 37, 41);
+        blockCursorY = cursorY + 14;
+      }
 
-      cursorY += 3;
+      if (item.sections && item.sections.length > 0) {
+        item.sections.forEach((section) => {
+          doc.setFillColor(243, 247, 249);
+          doc.roundedRect(margin + 4, blockCursorY, contentWidth - 8, 7, 2, 2, 'F');
+          doc.setFont('helvetica', 'bold');
+          doc.setFontSize(9);
+          doc.text(section.title, margin + 7, blockCursorY + 5);
+          blockCursorY += 10;
+
+          doc.setFont('helvetica', 'normal');
+          doc.setFontSize(10);
+          section.lines.forEach((line) => {
+            const wrappedLines = doc.splitTextToSize(line, contentWidth - 12);
+            doc.text(wrappedLines, margin + 6, blockCursorY);
+            blockCursorY += wrappedLines.length * 5;
+          });
+
+          blockCursorY += 2;
+        });
+      } else {
+        doc.setFont('helvetica', 'normal');
+        doc.setFontSize(10);
+        item.lines.forEach((line) => {
+          const wrappedLines = doc.splitTextToSize(line, contentWidth - 8);
+          doc.text(wrappedLines, margin + 4, blockCursorY);
+          blockCursorY += wrappedLines.length * 5;
+        });
+      }
+
+      cursorY += blockHeight + 5;
     });
   }
 

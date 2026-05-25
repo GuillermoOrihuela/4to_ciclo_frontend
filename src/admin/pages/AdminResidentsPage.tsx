@@ -11,6 +11,7 @@ import {
   type UsuarioListItem,
   writeUsuariosCache,
 } from '../../services/usuariosService'
+import { useRoleAccess } from '../../auth/useRoleAccess'
 import './style.css/AdminResidentsPage.css'
 import '../components/RelacionModal.css'
 
@@ -22,6 +23,8 @@ const ROLES_USUARIO = [
   'cocineros',
   'mantenimiento',
 ] as const
+
+const ROLES_USUARIO_NUEVOS = ROLES_USUARIO.filter((rol) => rol !== 'cocineros' && rol !== 'mantenimiento')
 
 const ESTADOS_USUARIO = ['Activo', 'Inactivo'] as const
 const TIPOS_ASIGNACION = ['horas', 'turno'] as const
@@ -41,6 +44,7 @@ const FORM_VACIO: UsuarioFormData = {
 }
 
 export function AdminResidentsPage() {
+  const { can } = useRoleAccess()
   const [usuarios, setUsuarios] = useState<UsuarioListItem[]>([])
   const [isLoading, setIsLoading] = useState(true)
   const [fetchError, setFetchError] = useState('')
@@ -50,6 +54,11 @@ export function AdminResidentsPage() {
   const [mostrarFormulario, setMostrarFormulario] = useState(false)
   const [guardando, setGuardando] = useState(false)
   const [formError, setFormError] = useState('')
+
+  const rolesDisponiblesFormulario =
+    editandoId === null || ROLES_USUARIO_NUEVOS.includes(formulario.rol as (typeof ROLES_USUARIO_NUEVOS)[number])
+      ? ROLES_USUARIO_NUEVOS
+      : [formulario.rol, ...ROLES_USUARIO_NUEVOS]
 
   const toUsuarioListItemFromForm = (id: number | string, form: UsuarioFormData): UsuarioListItem => {
     const nombreCompleto = `${form.nombres} ${form.apellidos}`.trim()
@@ -114,6 +123,10 @@ export function AdminResidentsPage() {
   }, [])
 
   const abrirCrear = () => {
+    if (!can('users.create')) {
+      return
+    }
+
     setFormulario(FORM_VACIO)
     setEditandoId(null)
     setFormError('')
@@ -121,6 +134,10 @@ export function AdminResidentsPage() {
   }
 
   const abrirEditar = (usuario: UsuarioListItem) => {
+    if (!can('users.editAny')) {
+      return
+    }
+
     setFormulario({
       dni: usuario.dni,
       nombres: usuario.nombres,
@@ -146,6 +163,11 @@ export function AdminResidentsPage() {
   }
 
   const guardar = async () => {
+    if ((editandoId === null && !can('users.create')) || (editandoId !== null && !can('users.editAny'))) {
+      setFormError('No tienes permisos para guardar usuarios.')
+      return
+    }
+
     if (!formulario.dni || !formulario.nombres || !formulario.apellidos || !formulario.rol) {
       setFormError('Completa los campos obligatorios: DNI, nombres, apellidos y rol.')
       return
@@ -202,6 +224,10 @@ export function AdminResidentsPage() {
   }
 
   const eliminar = async (id: number | string) => {
+    if (!can('users.delete')) {
+      return
+    }
+
     if (typeof id !== 'number') {
       alert('No se puede eliminar este registro porque no tiene id valido.')
       return
@@ -222,9 +248,11 @@ export function AdminResidentsPage() {
     <section className="admin-page">
       <div className="admin-crud-header">
         <h2>Listado de usuarios</h2>
-        <button className="admin-header__logout" onClick={abrirCrear} type="button">
-          + Nuevo usuario
-        </button>
+        {can('users.create') && (
+          <button className="admin-header__logout" onClick={abrirCrear} type="button">
+            + Nuevo usuario
+          </button>
+        )}
       </div>
 
       {mostrarFormulario && (
@@ -292,7 +320,7 @@ export function AdminResidentsPage() {
                 className="admin-form-field"
                 value={formulario.rol}
               >
-                {ROLES_USUARIO.map((rol) => (
+                {rolesDisponiblesFormulario.map((rol) => (
                   <option key={rol} value={rol}>
                     {rol}
                   </option>
@@ -374,18 +402,20 @@ export function AdminResidentsPage() {
               {formError && <p className="login-error">{formError}</p>}
 
               <div className="admin-actions-row">
-                <button
-                  disabled={guardando}
-                  onClick={() => guardar()}
-                  className="admin-primary-btn"
-                  type="button"
-                >
-                  {guardando ? 'Guardando...' : 'Guardar'}
-                </button>
+                {(editandoId === null ? can('users.create') : can('users.editAny')) && (
+                  <button
+                    disabled={guardando}
+                    onClick={() => guardar()}
+                    className="admin-primary-btn"
+                    type="button"
+                  >
+                    {guardando ? 'Guardando...' : 'Guardar'}
+                  </button>
+                )}
                 <button className="admin-header__logout" disabled={guardando} onClick={cerrarFormulario} type="button">
                   Cancelar
                 </button>
-                {editandoId !== null && (
+                {editandoId !== null && can('users.delete') && (
                   <button
                     className="schedule-danger-btn"
                     disabled={guardando}
@@ -443,22 +473,27 @@ export function AdminResidentsPage() {
                 <td>{usuario.rol}</td>
                 <td>{usuario.estado}</td>
                 <td className="admin-table-actions">
-                  <button
-                    className="admin-header__logout"
-                    disabled={typeof usuario.id !== 'number'}
-                    onClick={() => abrirEditar(usuario)}
-                    type="button"
-                  >
-                    Editar
-                  </button>
-                  <button
-                    disabled={typeof usuario.id !== 'number'}
-                    onClick={() => void eliminar(usuario.id)}
-                    className="admin-danger-btn"
-                    type="button"
-                  >
-                    Eliminar
-                  </button>
+                  {can('users.editAny') && (
+                    <button
+                      className="admin-header__logout"
+                      disabled={typeof usuario.id !== 'number'}
+                      onClick={() => abrirEditar(usuario)}
+                      type="button"
+                    >
+                      Editar
+                    </button>
+                  )}
+                  {can('users.delete') && (
+                    <button
+                      disabled={typeof usuario.id !== 'number'}
+                      onClick={() => void eliminar(usuario.id)}
+                      className="admin-danger-btn"
+                      type="button"
+                    >
+                      Eliminar
+                    </button>
+                  )}
+                  {!can('users.editAny') && !can('users.delete') && <span>Sin acciones</span>}
                 </td>
               </tr>
             ))}

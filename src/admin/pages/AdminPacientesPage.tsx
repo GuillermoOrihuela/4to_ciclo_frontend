@@ -8,6 +8,7 @@ import { exportDetailPdf } from '../../utils/pdf';
 import { useEffect, useState } from 'react';
 import { getPacientes, createPaciente, updatePaciente } from '../../services/pacientesService';
 import type { Paciente } from '../../services/pacientesService';
+import { useRoleAccess } from '../../auth/useRoleAccess';
 import './style.css/AdminPacientesPage.css';
 
 const FORM_VACIO: Paciente = {
@@ -32,6 +33,7 @@ interface RelacionPendiente {
 }
 
 export default function AdminPacientesPage() {
+  const { can } = useRoleAccess();
   const [mostrarRelacionModal, setMostrarRelacionModal] = useState(false);
   const [familiares, setFamiliares] = useState<{ id_familiar: number; dni?: string; nombres: string; apellidos: string; movil?: string }[]>([]);
   const [relacionesPendientes, setRelacionesPendientes] = useState<RelacionPendiente[]>([]);
@@ -58,6 +60,23 @@ export default function AdminPacientesPage() {
   const [formError, setFormError] = useState<string>('');
   const [eliminandoId, setEliminandoId] = useState<number | null>(null);
   const [cargandoRelacionesFormulario, setCargandoRelacionesFormulario] = useState<boolean>(false);
+  const [busqueda, setBusqueda] = useState('');
+  const puedeCrearPaciente = can('pacientes.create');
+  const puedeEditarPaciente = can('pacientes.edit');
+  const puedeEliminarPaciente = can('pacientes.delete');
+  const puedeCrearRelacion = can('relaciones.create');
+  const puedeEditarRelacion = can('relaciones.edit');
+  const puedeEliminarRelacion = can('relaciones.delete');
+
+  const pacientesFiltrados = pacientes.filter((paciente) => {
+    const termino = busqueda.trim().toLowerCase();
+
+    if (!termino) {
+      return true;
+    }
+
+    return `${paciente.dni} ${paciente.nombres} ${paciente.apellidos}`.toLowerCase().includes(termino);
+  });
 
   const loadFamiliares = async () => {
     try {
@@ -97,6 +116,10 @@ export default function AdminPacientesPage() {
   }, []);
 
   const handleRelacionar = async (relacion: RelacionForm) => {
+    if (!puedeCrearRelacion) {
+      throw new Error('No tienes permisos para crear relaciones.');
+    }
+
     const familiarSeleccionado = familiares.find((familiar) => familiar.id_familiar === relacion.id_familiar);
     if (!familiarSeleccionado) {
       throw new Error('Familiar no encontrado');
@@ -128,6 +151,10 @@ export default function AdminPacientesPage() {
     nuevoRelacionado: NuevoRelacionadoForm,
     relacion: Omit<RelacionForm, 'id_familiar'>,
   ) => {
+    if (!puedeCrearRelacion) {
+      throw new Error('No tienes permisos para crear relaciones.');
+    }
+
     const nuevoFamiliar = nuevoRelacionado as NuevoFamiliarForm;
     setRelacionesPendientes((prev) => [
       ...prev,
@@ -146,6 +173,10 @@ export default function AdminPacientesPage() {
   };
 
   const abrirCrear = () => {
+    if (!puedeCrearPaciente) {
+      return;
+    }
+
     setFormulario(FORM_VACIO);
     setEditandoId(null);
     setRelacionesPendientes([]);
@@ -195,6 +226,10 @@ export default function AdminPacientesPage() {
   };
 
   const abrirEditar = async (paciente: Paciente) => {
+    if (!puedeEditarPaciente) {
+      return;
+    }
+
     setFormulario({ ...FORM_VACIO, ...paciente });
     setEditandoId(paciente.id_paciente ?? null);
     setRelacionesPendientes([]);
@@ -233,6 +268,9 @@ export default function AdminPacientesPage() {
   const quitarRelacionPendiente = (localId: string) => {
     setRelacionesPendientes((prev) => {
       const relacionAQuitar = prev.find((relacion) => relacion.localId === localId);
+      if (relacionAQuitar?.idRelacionExistente && !puedeEliminarRelacion) {
+        return prev;
+      }
       if (relacionAQuitar?.idRelacionExistente) {
         setRelacionesEliminadas((idsPrevios) => [...idsPrevios, relacionAQuitar.idRelacionExistente as number]);
       }
@@ -241,6 +279,11 @@ export default function AdminPacientesPage() {
   };
 
   const guardar = async () => {
+    if ((editandoId === null && !puedeCrearPaciente) || (editandoId !== null && !puedeEditarPaciente)) {
+      setFormError('No tienes permisos para guardar pacientes.');
+      return;
+    }
+
     if (!formulario.dni || !formulario.nombres || !formulario.apellidos || !formulario.fecha_nacimiento || !formulario.sexo) {
       setFormError('Completa los campos obligatorios: DNI, nombres, apellidos, fecha de nacimiento y sexo.');
       return;
@@ -261,7 +304,9 @@ export default function AdminPacientesPage() {
       }
 
       for (const idRelacionEliminada of relacionesEliminadas) {
-        await eliminarRelacion(idRelacionEliminada);
+        if (puedeEliminarRelacion) {
+          await eliminarRelacion(idRelacionEliminada);
+        }
       }
 
       for (const relacionPendiente of relacionesPendientes) {
@@ -283,9 +328,9 @@ export default function AdminPacientesPage() {
           es_responsable_emergencia: relacionPendiente.relacion.es_responsable_emergencia,
         };
 
-        if (relacionPendiente.idRelacionExistente) {
+        if (relacionPendiente.idRelacionExistente && puedeEditarRelacion) {
           await actualizarRelacion(relacionPendiente.idRelacionExistente, dataRelacion);
-        } else {
+        } else if (!relacionPendiente.idRelacionExistente && puedeCrearRelacion) {
           await crearRelacion(dataRelacion);
         }
       }
@@ -300,6 +345,10 @@ export default function AdminPacientesPage() {
   };
 
   const eliminar = async (id: number) => {
+    if (!puedeEliminarPaciente) {
+      return;
+    }
+
     if (!window.confirm('¿Eliminar este paciente?')) return;
     setEliminandoId(id);
     try {
@@ -353,9 +402,20 @@ export default function AdminPacientesPage() {
     <section className="admin-page">
       <div className="admin-crud-header">
         <h2>Listado de pacientes</h2>
-        <button className="admin-header__logout" onClick={abrirCrear} type="button">
-          + Nuevo paciente
-        </button>
+        {puedeCrearPaciente && (
+          <button className="admin-header__logout" onClick={abrirCrear} type="button">
+            + Nuevo paciente
+          </button>
+        )}
+      </div>
+      <div className="admin-crud-search">
+        <input
+          type="text"
+          className="admin-form-field admin-crud-search-input"
+          placeholder="Buscar por DNI, nombre o apellido"
+          value={busqueda}
+          onChange={(event) => setBusqueda(event.target.value)}
+        />
       </div>
       {mostrarFormulario && (
         <div className="relacion-modal-overlay">
@@ -440,7 +500,6 @@ export default function AdminPacientesPage() {
                 <option value="EN_TRATAMIENTO">En tratamiento</option>
                 <option value="ALTA_MEDICA">Alta médica</option>
                 <option value="REFERIDO">Referido</option>
-                <option value="FALLECIDO">Fallecido</option>
                 <option value="INACTIVO">Inactivo</option>
               </select>
               <input
@@ -467,7 +526,7 @@ export default function AdminPacientesPage() {
               />
               <div className="admin-relations-toolbar">
                 <span className="admin-relations-toolbar-title">Relaciones</span>
-                <button className="admin-relations-add-btn" type="button" title="Agregar relación" onClick={() => setMostrarRelacionModal(true)}>➕</button>
+                {puedeCrearRelacion && <button className="admin-relations-add-btn" type="button" title="Agregar relación" onClick={() => setMostrarRelacionModal(true)}>➕</button>}
               </div>
               {cargandoRelacionesFormulario && <p className="admin-note-inline">Cargando relaciones actuales...</p>}
               {relacionesPendientes.length > 0 && (
@@ -482,14 +541,17 @@ export default function AdminPacientesPage() {
                             {relacion.nuevoFamiliar ? ' · nuevo familiar' : ''}
                             {relacion.idRelacionExistente ? ' · relación existente' : ' · relación nueva'}
                           </span>
-                          <button className="admin-link-danger" type="button" onClick={() => quitarRelacionPendiente(relacion.localId)}>
-                            Quitar
-                          </button>
+                          {(!relacion.idRelacionExistente || puedeEliminarRelacion) && (
+                            <button className="admin-link-danger" type="button" onClick={() => quitarRelacionPendiente(relacion.localId)}>
+                              Quitar
+                            </button>
+                          )}
                         </div>
                         <div className="admin-relation-controls">
                           <select
                             onChange={(event) => actualizarRelacionPendiente(relacion.localId, { parentesco: event.target.value })}
                             className="admin-form-field-compact"
+                            disabled={relacion.idRelacionExistente ? !puedeEditarRelacion : !puedeCrearRelacion}
                             value={relacion.relacion.parentesco}
                           >
                             <option value="PADRE">PADRE</option>
@@ -514,6 +576,7 @@ export default function AdminPacientesPage() {
                           <select
                             onChange={(event) => actualizarRelacionPendiente(relacion.localId, { es_responsable_emergencia: event.target.value as 'SI' | 'NO' })}
                             className="admin-form-field-compact"
+                            disabled={relacion.idRelacionExistente ? !puedeEditarRelacion : !puedeCrearRelacion}
                             value={relacion.relacion.es_responsable_emergencia}
                           >
                             <option value="SI">Responsable: Sí</option>
@@ -525,7 +588,7 @@ export default function AdminPacientesPage() {
                   </ul>
                 </div>
               )}
-              {mostrarRelacionModal && (
+              {mostrarRelacionModal && puedeCrearRelacion && (
                 <RelacionModal
                   familiares={familiares}
                   onClose={() => setMostrarRelacionModal(false)}
@@ -535,14 +598,16 @@ export default function AdminPacientesPage() {
               )}
               {formError && <p className="login-error">{formError}</p>}
               <div className="admin-actions-row">
-                <button
-                  disabled={guardando}
-                  onClick={guardar}
-                  className="admin-primary-btn"
-                  type="button"
-                >
-                  {guardando ? 'Guardando...' : 'Guardar'}
-                </button>
+                {(editandoId === null ? puedeCrearPaciente : puedeEditarPaciente) && (
+                  <button
+                    disabled={guardando}
+                    onClick={guardar}
+                    className="admin-primary-btn"
+                    type="button"
+                  >
+                    {guardando ? 'Guardando...' : 'Guardar'}
+                  </button>
+                )}
                 <button className="admin-header__logout" disabled={guardando} onClick={cerrarFormulario} type="button">
                   Cancelar
                 </button>
@@ -555,7 +620,10 @@ export default function AdminPacientesPage() {
         {isLoading && <p>Cargando pacientes...</p>}
         {!isLoading && fetchError && <p className="login-error">{fetchError}</p>}
         {!isLoading && !fetchError && pacientes.length === 0 && <p>No hay pacientes registrados.</p>}
-        {!isLoading && !fetchError && pacientes.length > 0 && (
+        {!isLoading && !fetchError && pacientes.length > 0 && pacientesFiltrados.length === 0 && (
+          <p>No hay pacientes que coincidan con la búsqueda.</p>
+        )}
+        {!isLoading && !fetchError && pacientesFiltrados.length > 0 && (
           <table className="admin-table">
             <thead>
               <tr>
@@ -573,7 +641,7 @@ export default function AdminPacientesPage() {
               </tr>
             </thead>
             <tbody>
-              {pacientes.map((paciente: Paciente) => (
+              {pacientesFiltrados.map((paciente: Paciente) => (
                 <tr key={paciente.id_paciente}>
                   <td>{paciente.dni}</td>
                   <td>{paciente.nombres}</td>
@@ -668,16 +736,18 @@ export default function AdminPacientesPage() {
                                   </div>
                                 )}
                     {/* Icono de engranaje para editar */}
-                    <button
-                      title="Editar paciente"
-                      className="admin-icon-btn admin-icon-btn--edit"
-                      onClick={() => abrirEditar(paciente)}
-                      type="button"
-                    >
-                      <span role="img" aria-label="editar">⚙️</span>
-                    </button>
+                    {puedeEditarPaciente && (
+                      <button
+                        title="Editar paciente"
+                        className="admin-icon-btn admin-icon-btn--edit"
+                        onClick={() => abrirEditar(paciente)}
+                        type="button"
+                      >
+                        <span role="img" aria-label="editar">⚙️</span>
+                      </button>
+                    )}
                     {/* Icono de tacho para eliminar */}
-                    {typeof paciente.id_paciente === 'number' && (
+                    {puedeEliminarPaciente && typeof paciente.id_paciente === 'number' && (
                       <button
                         title="Eliminar paciente"
                         className={`admin-icon-btn admin-icon-btn--delete${eliminandoId === paciente.id_paciente ? ' admin-icon-btn--disabled' : ''}`}

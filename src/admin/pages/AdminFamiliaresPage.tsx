@@ -64,6 +64,17 @@ export default function AdminFamiliaresPage() {
   const [guardando, setGuardando] = useState<boolean>(false);
   const [formError, setFormError] = useState<string>('');
   const [eliminandoId, setEliminandoId] = useState<number | null>(null);
+  const [busqueda, setBusqueda] = useState('');
+
+  const familiaresFiltrados = familiares.filter((familiar) => {
+    const termino = busqueda.trim().toLowerCase();
+
+    if (!termino) {
+      return true;
+    }
+
+    return `${familiar.dni} ${familiar.nombres} ${familiar.apellidos}`.toLowerCase().includes(termino);
+  });
 
   const loadPacientesDisponibles = async () => {
     try {
@@ -331,6 +342,15 @@ export default function AdminFamiliaresPage() {
           + Nuevo familiar
         </button>
       </div>
+      <div className="admin-crud-search">
+        <input
+          type="text"
+          className="admin-form-field admin-crud-search-input"
+          placeholder="Buscar por DNI, nombre o apellido"
+          value={busqueda}
+          onChange={(event) => setBusqueda(event.target.value)}
+        />
+      </div>
       {mostrarFormulario && (
         <div className="relacion-modal-overlay">
           <div className="relacion-modal-dialog" style={{ maxWidth: 600 }}>
@@ -466,7 +486,10 @@ export default function AdminFamiliaresPage() {
         {isLoading && <p>Cargando familiares...</p>}
         {!isLoading && fetchError && <p className="login-error">{fetchError}</p>}
         {!isLoading && !fetchError && familiares.length === 0 && <p>No hay familiares registrados.</p>}
-        {!isLoading && !fetchError && familiares.length > 0 && (
+        {!isLoading && !fetchError && familiares.length > 0 && familiaresFiltrados.length === 0 && (
+          <p>No hay familiares que coincidan con la búsqueda.</p>
+        )}
+        {!isLoading && !fetchError && familiaresFiltrados.length > 0 && (
           <table className="admin-table">
             <thead>
               <tr>
@@ -482,7 +505,7 @@ export default function AdminFamiliaresPage() {
               </tr>
             </thead>
             <tbody>
-              {familiares.map((familiar: Familiar) => (
+              {familiaresFiltrados.map((familiar: Familiar) => (
                 <tr key={familiar.id_familiar}>
                   <td>{familiar.dni}</td>
                   <td>{familiar.nombres}</td>

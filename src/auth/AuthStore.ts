@@ -26,15 +26,29 @@ type JwtPayload = {
   exp?: number
   user_id?: unknown
   usuario_id?: unknown
+  id_usuario?: unknown
+  personal_id?: unknown
+  uid?: unknown
   id?: unknown
   sub?: unknown
   username?: unknown
   user_name?: unknown
+  preferred_username?: unknown
+  unique_name?: unknown
+  email?: unknown
+  nombre_usuario?: unknown
   full_name?: unknown
   name?: unknown
   nombre?: unknown
   rol?: unknown
   role?: unknown
+  roles?: unknown
+  authorities?: unknown
+  cargo?: unknown
+  perfil?: unknown
+  tipo_usuario?: unknown
+  user_role?: unknown
+  rol_nombre?: unknown
 }
 
 export function getStoredAccessToken() {
@@ -76,6 +90,63 @@ function normalizeString(value: unknown) {
 
   const trimmed = value.trim()
   return trimmed ? trimmed : null
+}
+
+function normalizeStringArray(value: unknown) {
+  if (!Array.isArray(value)) {
+    return null
+  }
+
+  const firstText = value.find((item) => typeof item === 'string' && item.trim())
+  return normalizeString(firstText)
+}
+
+function extractRoleValue(value: unknown) {
+  return normalizeString(value) || normalizeStringArray(value)
+}
+
+function extractRoleFromUnknown(value: unknown, depth = 0): string | null {
+  if (depth > 4 || value == null) {
+    return null
+  }
+
+  const directValue = extractRoleValue(value)
+  if (directValue) {
+    return directValue
+  }
+
+  if (Array.isArray(value)) {
+    for (const item of value) {
+      const nestedValue = extractRoleFromUnknown(item, depth + 1)
+      if (nestedValue) {
+        return nestedValue
+      }
+    }
+
+    return null
+  }
+
+  if (typeof value !== 'object') {
+    return null
+  }
+
+  for (const [key, nestedValue] of Object.entries(value as Record<string, unknown>)) {
+    if (/(^|[._:/-])(role|rol|roles|authorities|authority|perfil|cargo|groups?)($|[._:/-])/i.test(key)) {
+      const matchedValue = extractRoleFromUnknown(nestedValue, depth + 1)
+      if (matchedValue) {
+        return matchedValue
+      }
+    }
+  }
+
+  for (const nestedValue of Object.values(value as Record<string, unknown>)) {
+    const matchedValue = extractRoleFromUnknown(nestedValue, depth + 1)
+    if (matchedValue) {
+      return matchedValue
+    }
+  }
+
+  return null
 }
 
 function normalizeNumber(value: unknown) {
@@ -135,8 +206,11 @@ function getCacheScopeFromAccessToken(accessToken: string) {
 
   return (
     normalizeCacheScope(parsed.user_id) ||
+    normalizeCacheScope(parsed.id_usuario) ||
     normalizeCacheScope(parsed.usuario_id) ||
+    normalizeCacheScope(parsed.personal_id) ||
     normalizeCacheScope(parsed.id) ||
+    normalizeCacheScope(parsed.uid) ||
     normalizeCacheScope(parsed.sub) ||
     normalizeCacheScope(parsed.username)
   )
@@ -151,6 +225,10 @@ function getAuthUserFromAccessToken(accessToken: string): AuthUser | null {
   const username =
     normalizeString(parsed.username) ||
     normalizeString(parsed.user_name) ||
+    normalizeString(parsed.preferred_username) ||
+    normalizeString(parsed.unique_name) ||
+    normalizeString(parsed.email) ||
+    normalizeString(parsed.nombre_usuario) ||
     normalizeString(parsed.sub)
 
   if (!username) {
@@ -158,11 +236,22 @@ function getAuthUserFromAccessToken(accessToken: string): AuthUser | null {
   }
 
   const fullName =
+    normalizeString(parsed.nombre_usuario) ||
     normalizeString(parsed.full_name) ||
     normalizeString(parsed.name) ||
     normalizeString(parsed.nombre)
 
-  const role = normalizeString(parsed.rol) || normalizeString(parsed.role)
+  const role =
+    extractRoleValue(parsed.rol) ||
+    extractRoleValue(parsed.role) ||
+    extractRoleValue(parsed.roles) ||
+    extractRoleValue(parsed.authorities) ||
+    extractRoleValue(parsed.cargo) ||
+    extractRoleValue(parsed.perfil) ||
+    extractRoleValue(parsed.tipo_usuario) ||
+    extractRoleValue(parsed.user_role) ||
+    extractRoleValue(parsed.rol_nombre) ||
+    extractRoleFromUnknown(parsed)
 
   return {
     username,
@@ -218,16 +307,31 @@ export function storeAuthUser(user: AuthUser | null) {
 
 export function getStoredAuthUser(): AuthUser | null {
   const stored = parseStoredAuthUser(localStorage.getItem(AUTH_USER_KEY))
-  if (stored) {
+  const accessToken = getStoredAccessToken()
+
+  if (!accessToken) {
     return stored
   }
 
-  const accessToken = getStoredAccessToken()
-  if (!accessToken) {
-    return null
+  const tokenUser = getAuthUserFromAccessToken(accessToken)
+
+  if (stored) {
+    if (tokenUser && (!stored.role || !stored.fullName || !stored.id || !stored.usuarioId)) {
+      const mergedUser: AuthUser = {
+        username: stored.username || tokenUser.username,
+        id: stored.id ?? tokenUser.id,
+        usuarioId: stored.usuarioId ?? tokenUser.usuarioId,
+        fullName: stored.fullName ?? tokenUser.fullName,
+        role: stored.role ?? tokenUser.role,
+      }
+
+      storeAuthUser(mergedUser)
+      return mergedUser
+    }
+
+    return stored
   }
 
-  const tokenUser = getAuthUserFromAccessToken(accessToken)
   if (tokenUser) {
     storeAuthUser(tokenUser)
   }
@@ -268,6 +372,13 @@ export function storeAuthTokens(
       full_name?: string
       rol?: string
       role?: string
+      roles?: string[]
+      authorities?: string[]
+      cargo?: string
+      perfil?: string
+      tipo_usuario?: string
+      user_role?: string
+      rol_nombre?: string
     } | null
   },
 ) {
@@ -282,20 +393,35 @@ export function storeAuthTokens(
     localStorage.setItem(AUTH_CACHE_SCOPE_KEY, cacheScope)
   }
 
+  const tokenUser = getAuthUserFromAccessToken(accessToken)
   const explicitUsername = normalizeString(options?.user?.username)
+
   if (explicitUsername) {
     storeAuthUser({
       username: explicitUsername,
-      id: options?.user?.id,
-      usuarioId: options?.user?.usuario_id,
+      id: options?.user?.id ?? tokenUser?.id,
+      usuarioId: options?.user?.usuario_id ?? tokenUser?.usuarioId,
       fullName:
-        normalizeString(options?.user?.fullName) || normalizeString(options?.user?.full_name) || undefined,
-      role: normalizeString(options?.user?.rol) || normalizeString(options?.user?.role) || undefined,
+        normalizeString(options?.user?.fullName) ||
+        normalizeString(options?.user?.full_name) ||
+        tokenUser?.fullName ||
+        undefined,
+      role:
+        extractRoleValue(options?.user?.rol) ||
+        extractRoleValue(options?.user?.role) ||
+        extractRoleValue(options?.user?.roles) ||
+        extractRoleValue(options?.user?.authorities) ||
+        extractRoleValue(options?.user?.cargo) ||
+        extractRoleValue(options?.user?.perfil) ||
+        extractRoleValue(options?.user?.tipo_usuario) ||
+        extractRoleValue(options?.user?.user_role) ||
+        extractRoleValue(options?.user?.rol_nombre) ||
+        tokenUser?.role ||
+        undefined,
     })
     return
   }
 
-  const tokenUser = getAuthUserFromAccessToken(accessToken)
   if (tokenUser) {
     storeAuthUser(tokenUser)
   }
@@ -310,6 +436,7 @@ export function clearStoredAuthTokens() {
 
 export type AuthContextType = {
   isAuthenticated: boolean
+  isAuthorizing: boolean
   currentUser: AuthUser | null
   login: (username: string, password: string) => Promise<LoginResult>
   logout: () => Promise<void>

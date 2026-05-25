@@ -7,6 +7,7 @@ import {
   type TurnoFormData,
   type TurnoListItem,
 } from '../../services/turnosService'
+import { useRoleAccess } from '../../auth/useRoleAccess'
 import './style.css/AdminTurnosPage.css'
 import '../components/RelacionModal.css'
 
@@ -41,8 +42,14 @@ function isOvernightRange(horaInicio: string, horaFin: string) {
 
 
 export function AdminTurnosPage() {
+      const { can } = useRoleAccess()
       // Guardar turno (crear o editar)
       const guardar = async () => {
+        if ((editandoId === null && !can('turnos.create')) || (editandoId !== null && !can('turnos.edit'))) {
+          setFormError('No tienes permisos para guardar turnos.')
+          return
+        }
+
         if (!formulario.nombre || !formulario.hora_inicio || !formulario.hora_fin) {
           setFormError('Completa todos los campos.')
           return
@@ -78,6 +85,10 @@ export function AdminTurnosPage() {
 
       // Eliminar turno
       const eliminar = async (id: number | string) => {
+        if (!can('turnos.delete')) {
+          return
+        }
+
         if (!window.confirm('¿Eliminar este turno?')) return
         setGuardando(true)
         try {
@@ -91,6 +102,10 @@ export function AdminTurnosPage() {
       }
     // Abre el modal para crear un nuevo turno
     const abrirCrear = () => {
+      if (!can('turnos.create')) {
+        return
+      }
+
       setFormulario(FORM_VACIO)
       setEditandoId(null)
       setFormError('')
@@ -99,6 +114,10 @@ export function AdminTurnosPage() {
 
     // Abre el modal para editar un turno existente
     const abrirEditar = (turno: TurnoListItem) => {
+      if (!can('turnos.edit')) {
+        return
+      }
+
       setFormulario({
         nombre: turno.nombre,
         hora_inicio: turno.horaInicio,
@@ -158,9 +177,11 @@ export function AdminTurnosPage() {
     <section className="admin-page">
       <div className="admin-crud-header">
         <h2>Turnos</h2>
-        <button className="admin-header__logout" onClick={abrirCrear} type="button">
-          + Nuevo turno
-        </button>
+        {can('turnos.create') && (
+          <button className="admin-header__logout" onClick={abrirCrear} type="button">
+            + Nuevo turno
+          </button>
+        )}
       </div>
 
       {mostrarFormulario && (
@@ -210,14 +231,16 @@ export function AdminTurnosPage() {
                 )}
                 {formError && <p className="login-error">{formError}</p>}
                 <div className="admin-actions-row">
-                  <button
-                    disabled={guardando}
-                    onClick={() => guardar()}
-                    className="admin-primary-btn"
-                    type="button"
-                  >
-                    {guardando ? 'Guardando...' : 'Guardar'}
-                  </button>
+                  {(editandoId === null ? can('turnos.create') : can('turnos.edit')) && (
+                    <button
+                      disabled={guardando}
+                      onClick={() => guardar()}
+                      className="admin-primary-btn"
+                      type="button"
+                    >
+                      {guardando ? 'Guardando...' : 'Guardar'}
+                    </button>
+                  )}
                   <button className="admin-header__logout" disabled={guardando} onClick={cerrarFormulario} type="button">
                     Cancelar
                   </button>
@@ -294,16 +317,21 @@ export function AdminTurnosPage() {
                       : ''}
                   </td>
                   <td className="admin-table-actions">
-                    <button className="admin-header__logout" onClick={() => abrirEditar(turno)} type="button">
-                      Editar
-                    </button>
-                    <button
-                      onClick={() => void eliminar(turno.id)}
-                      className="admin-danger-btn"
-                      type="button"
-                    >
-                      Eliminar
-                    </button>
+                    {can('turnos.edit') && (
+                      <button className="admin-header__logout" onClick={() => abrirEditar(turno)} type="button">
+                        Editar
+                      </button>
+                    )}
+                    {can('turnos.delete') && (
+                      <button
+                        onClick={() => void eliminar(turno.id)}
+                        className="admin-danger-btn"
+                        type="button"
+                      >
+                        Eliminar
+                      </button>
+                    )}
+                    {!can('turnos.edit') && !can('turnos.delete') && <span>Sin acciones</span>}
                   </td>
                 </tr>
               ))}

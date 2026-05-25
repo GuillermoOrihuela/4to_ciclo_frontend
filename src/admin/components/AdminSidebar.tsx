@@ -2,6 +2,7 @@ import { useState } from 'react'
 import axios from 'axios'
 import { NavLink, useLocation } from 'react-router-dom'
 import { useAuth } from '../../auth/useAuth'
+import { useRoleAccess } from '../../auth/useRoleAccess'
 import { changePassword } from '../../services/authService'
 
 type ChangePasswordField = 'current_password' | 'new_password' | 'confirm_new_password'
@@ -29,27 +30,46 @@ type AdminSidebarProps = {
 
 export function AdminSidebar({ isOpen, onClose }: AdminSidebarProps) {
   const location = useLocation()
-  const { currentUser } = useAuth()
+  const { currentUser, isAuthorizing } = useAuth()
+  const { can, canAccessRoute } = useRoleAccess()
 
   const displayName = currentUser?.fullName || currentUser?.username || 'Serena Admin'
   const roleLabel = currentUser?.role || 'Sin rol'
-  const isPersonalRoute =
-    location.pathname.startsWith('/gestion/residentes') ||
-    location.pathname.startsWith('/gestion/turnos') ||
-    location.pathname.startsWith('/gestion/horarios') ||
-    location.pathname.startsWith('/gestion/actividades')
-  const isHistorialRoute =
-    location.pathname.startsWith('/gestion/historias-clinicas') ||
-    location.pathname.startsWith('/gestion/eventos')
-  const isMedicacionRoute =
-    location.pathname.startsWith('/gestion/recetas') ||
-    location.pathname.startsWith('/gestion/medicaciones') ||
-    location.pathname.startsWith('/gestion/administraciones')
+  const accountInitials = displayName
+    .split(' ')
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((fragment) => fragment[0]?.toUpperCase() ?? '')
+    .join('') || 'SG'
+  const personalItems = [
+    canAccessRoute('usuarios') ? { to: '/gestion/residentes', label: 'Usuarios' } : null,
+    canAccessRoute('turnos') ? { to: '/gestion/turnos', label: 'Turnos' } : null,
+    canAccessRoute('horarios') ? { to: '/gestion/horarios', label: 'Horarios' } : null,
+  ].filter((item): item is { to: string; label: string } => Boolean(item))
+  const historialItems = [
+    canAccessRoute('historiasClinicas') ? { to: '/gestion/historias-clinicas', label: 'Historias clinicas' } : null,
+    canAccessRoute('eventos') ? { to: '/gestion/eventos', label: 'Eventos e incidentes' } : null,
+  ].filter((item): item is { to: string; label: string } => Boolean(item))
+  const identidadItems = [
+    canAccessRoute('pacientes') ? { to: '/gestion/pacientes', label: 'Pacientes' } : null,
+    canAccessRoute('familiares') ? { to: '/gestion/familiares', label: 'Familiares' } : null,
+  ].filter((item): item is { to: string; label: string } => Boolean(item))
+  const medicacionItems = [
+    canAccessRoute('recetas') ? { to: '/gestion/recetas', label: 'Recetas' } : null,
+    canAccessRoute('medicaciones') ? { to: '/gestion/medicaciones', label: 'Medicaciones' } : null,
+    canAccessRoute('administraciones') ? { to: '/gestion/administraciones', label: 'Administraciones' } : null,
+  ].filter((item): item is { to: string; label: string } => Boolean(item))
+  const reportesItem = canAccessRoute('reportes') ? { to: '/gestion/reportes', label: 'Reportes' } : null
+
+  const isPersonalRoute = personalItems.some((item) => location.pathname.startsWith(item.to))
+  const isHistorialRoute = historialItems.some((item) => location.pathname.startsWith(item.to))
+  const isIdentidadRoute = identidadItems.some((item) => location.pathname.startsWith(item.to))
+  const isMedicacionRoute = medicacionItems.some((item) => location.pathname.startsWith(item.to))
   const [isPersonalOpen, setIsPersonalOpen] = useState(isPersonalRoute)
   const isPersonalExpanded = isPersonalRoute || isPersonalOpen
   const [isHistorialOpen, setIsHistorialOpen] = useState(isHistorialRoute)
   const isHistorialExpanded = isHistorialRoute || isHistorialOpen
-  const [isIdentidadOpen, setIsIdentidadOpen] = useState(false)
+  const [isIdentidadOpen, setIsIdentidadOpen] = useState(isIdentidadRoute)
   const [isMedicacionOpen, setIsMedicacionOpen] = useState(isMedicacionRoute)
   const isMedicacionExpanded = isMedicacionRoute || isMedicacionOpen
   const [isPasswordFormOpen, setIsPasswordFormOpen] = useState(false)
@@ -161,127 +181,148 @@ export function AdminSidebar({ isOpen, onClose }: AdminSidebarProps) {
     <>
       <aside className={`admin-sidebar ${isOpen ? 'is-open' : ''}`}>
         <div className="admin-sidebar__brand">
-          <h2>{displayName}</h2>
-          <p>{currentUser ? roleLabel : 'Gestion integral'}</p>
+          <h2>Casa de reposo</h2>
+          <p>Sistema de Gestion</p>
         </div>
 
         <nav className="admin-sidebar__nav">
           <div className="admin-sidebar__nav-main">
-            <NavLink onClick={onClose} to="/gestion/dashboard">
-              Dashboard
-            </NavLink>
-
-            <div className={`admin-sidebar__group ${isPersonalExpanded ? 'is-open' : ''}`}>
-              <button
-                aria-expanded={isPersonalExpanded}
-                className={isPersonalRoute ? 'admin-sidebar__group-toggle is-active' : 'admin-sidebar__group-toggle'}
-                onClick={() => setIsPersonalOpen((value) => !value)}
-                type="button"
-              >
-                <span>Personal</span>
-                <span className="admin-sidebar__chevron" aria-hidden="true">
-                  ▾
-                </span>
-              </button>
-
-              <div className="admin-sidebar__group-items">
-                <NavLink onClick={onClose} to="/gestion/residentes">
-                  Usuarios
-                </NavLink>
-                <NavLink onClick={onClose} to="/gestion/turnos">
-                  Turnos
-                </NavLink>
-                <NavLink onClick={onClose} to="/gestion/horarios">
-                  Horarios
-                </NavLink>
-              </div>
-            </div>
-
-            <div className={`admin-sidebar__group ${isHistorialExpanded ? 'is-open' : ''}`}>
-              <button
-                aria-expanded={isHistorialExpanded}
-                className={isHistorialRoute ? 'admin-sidebar__group-toggle is-active' : 'admin-sidebar__group-toggle'}
-                onClick={() => setIsHistorialOpen((value) => !value)}
-                type="button"
-              >
-                <span>Historial</span>
-                <span className="admin-sidebar__chevron" aria-hidden="true">
-                  ▾
-                </span>
-              </button>
-
-              <div className="admin-sidebar__group-items">
-                <NavLink onClick={onClose} to="/gestion/historias-clinicas">
-                  Historias clinicas
-                </NavLink>
-                <NavLink onClick={onClose} to="/gestion/eventos">
-                  Eventos e incidentes
-                </NavLink>
-              </div>
-            </div>
-
-            {/* Menú Identidad */}
-            <div className={`admin-sidebar__group${isIdentidadOpen ? ' is-open' : ''}`}>
-              <button
-                aria-expanded={isIdentidadOpen}
-                className={isIdentidadOpen ? 'admin-sidebar__group-toggle is-active' : 'admin-sidebar__group-toggle'}
-                type="button"
-                onClick={() => setIsIdentidadOpen((v) => !v)}
-              >
-                <span>Identidad</span>
-                <span className="admin-sidebar__chevron" aria-hidden="true">▾</span>
-              </button>
-              {isIdentidadOpen && (
-                <div className="admin-sidebar__group-items">
-                  <NavLink onClick={onClose} to="/gestion/pacientes">
-                    Pacientes
+            {isAuthorizing ? (
+              <p>Cargando permisos...</p>
+            ) : (
+              <>
+                {canAccessRoute('dashboard') && (
+                  <NavLink onClick={onClose} to="/gestion/dashboard">
+                    Dashboard
                   </NavLink>
-                  <NavLink onClick={onClose} to="/gestion/familiares">
-                    Familiares
+                )}
+
+                {personalItems.length > 0 && (
+                  <div className={`admin-sidebar__group ${isPersonalExpanded ? 'is-open' : ''}`}>
+                    <button
+                      aria-expanded={isPersonalExpanded}
+                      className={isPersonalRoute ? 'admin-sidebar__group-toggle is-active' : 'admin-sidebar__group-toggle'}
+                      onClick={() => setIsPersonalOpen((value) => !value)}
+                      type="button"
+                    >
+                      <span>Personal</span>
+                      <span className="admin-sidebar__chevron" aria-hidden="true">
+                        ▾
+                      </span>
+                    </button>
+
+                    <div className="admin-sidebar__group-items">
+                      {personalItems.map((item) => (
+                        <NavLink key={item.to} onClick={onClose} to={item.to}>
+                          {item.label}
+                        </NavLink>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
+                {historialItems.length > 0 && (
+                  <div className={`admin-sidebar__group ${isHistorialExpanded ? 'is-open' : ''}`}>
+                    <button
+                      aria-expanded={isHistorialExpanded}
+                      className={isHistorialRoute ? 'admin-sidebar__group-toggle is-active' : 'admin-sidebar__group-toggle'}
+                      onClick={() => setIsHistorialOpen((value) => !value)}
+                      type="button"
+                    >
+                      <span>Historial</span>
+                      <span className="admin-sidebar__chevron" aria-hidden="true">
+                        ▾
+                      </span>
+                    </button>
+
+                    <div className="admin-sidebar__group-items">
+                      {historialItems.map((item) => (
+                        <NavLink key={item.to} onClick={onClose} to={item.to}>
+                          {item.label}
+                        </NavLink>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
+                {identidadItems.length > 0 && (
+                  <div className={`admin-sidebar__group${(isIdentidadRoute || isIdentidadOpen) ? ' is-open' : ''}`}>
+                    <button
+                      aria-expanded={isIdentidadRoute || isIdentidadOpen}
+                      className={(isIdentidadRoute || isIdentidadOpen) ? 'admin-sidebar__group-toggle is-active' : 'admin-sidebar__group-toggle'}
+                      type="button"
+                      onClick={() => setIsIdentidadOpen((value) => !value)}
+                    >
+                      <span>Identidad</span>
+                      <span className="admin-sidebar__chevron" aria-hidden="true">▾</span>
+                    </button>
+                    <div className="admin-sidebar__group-items">
+                      {identidadItems.map((item) => (
+                        <NavLink key={item.to} onClick={onClose} to={item.to}>
+                          {item.label}
+                        </NavLink>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
+                {reportesItem && (
+                  <NavLink onClick={onClose} to={reportesItem.to}>
+                    {reportesItem.label}
                   </NavLink>
-                </div>
-              )}
-            </div>
+                )}
 
-            <div className={`admin-sidebar__group ${isMedicacionExpanded ? 'is-open' : ''}`}>
-              <button
-                aria-expanded={isMedicacionExpanded}
-                className={isMedicacionRoute ? 'admin-sidebar__group-toggle is-active' : 'admin-sidebar__group-toggle'}
-                onClick={() => setIsMedicacionOpen((value) => !value)}
-                type="button"
-              >
-                <span>Medicacion e inventario</span>
-                <span className="admin-sidebar__chevron" aria-hidden="true">
-                  ▾
-                </span>
-              </button>
+                {medicacionItems.length > 0 && (
+                  <div className={`admin-sidebar__group ${isMedicacionExpanded ? 'is-open' : ''}`}>
+                    <button
+                      aria-expanded={isMedicacionExpanded}
+                      className={isMedicacionRoute ? 'admin-sidebar__group-toggle is-active' : 'admin-sidebar__group-toggle'}
+                      onClick={() => setIsMedicacionOpen((value) => !value)}
+                      type="button"
+                    >
+                      <span>Medicacion e inventario</span>
+                      <span className="admin-sidebar__chevron" aria-hidden="true">
+                        ▾
+                      </span>
+                    </button>
 
-              <div className="admin-sidebar__group-items">
-                <NavLink onClick={onClose} to="/gestion/recetas">
-                  Recetas
-                </NavLink>
-                <NavLink onClick={onClose} to="/gestion/medicaciones">
-                  Medicaciones
-                </NavLink>
-                <NavLink onClick={onClose} to="/gestion/administraciones">
-                  Administraciones
-                </NavLink>
-              </div>
-            </div>
+                    <div className="admin-sidebar__group-items">
+                      {medicacionItems.map((item) => (
+                        <NavLink key={item.to} onClick={onClose} to={item.to}>
+                          {item.label}
+                        </NavLink>
+                      ))}
+                    </div>
+                  </div>
+                )}
+              </>
+            )}
           </div>
 
           <div className="admin-sidebar__account">
-            <button
-              className="admin-sidebar__account-button"
-              onClick={togglePasswordForm}
-              type="button"
-            >
-              {isPasswordFormOpen ? 'Cancelar cambio de password' : 'Cambiar password'}
-            </button>
+            <div className="admin-sidebar__profile">
+              <div className="admin-sidebar__avatar" aria-hidden="true">
+                {accountInitials}
+              </div>
+              <div className="admin-sidebar__profile-copy">
+                <strong className="admin-sidebar__profile-name">{displayName}</strong>
+                <span className="admin-sidebar__profile-role">{roleLabel}</span>
+              </div>
+            </div>
+
+            {can('password.change') && (
+              <button
+                className="admin-sidebar__account-button"
+                onClick={togglePasswordForm}
+                type="button"
+              >
+                {isPasswordFormOpen ? 'Cancelar cambio de password' : 'Cambiar password'}
+              </button>
+            )}
 
             {passwordSuccess && <p className="admin-sidebar__success">{passwordSuccess}</p>}
 
-            {isPasswordFormOpen && (
+            {can('password.change') && isPasswordFormOpen && (
               <form
                 className="admin-sidebar__password-form"
                 onSubmit={(event) => {

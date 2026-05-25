@@ -8,11 +8,12 @@ import { getJwtRol } from './jwtRolService';
 export interface HistoriaClinica {
   id_historia?: number;
   id_paciente: number;
-  motivo_ingreso: string;
   diagnostico_inicial: string;
   alergias: string;
   tratamiento_actual: string;
   nutricion_asignada: string;
+  fecha_creacion?: string;
+  fecha_actualizacion?: string;
 }
 
 export async function crearHistoriaClinica(data: HistoriaClinica) {
