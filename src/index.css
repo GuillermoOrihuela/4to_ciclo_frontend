@@ -337,22 +337,25 @@ a {
 .login-page {
   align-items: center;
   background:
-    linear-gradient(135deg, rgba(12, 30, 46, 0.48), rgba(25, 63, 94, 0.26)),
-    radial-gradient(circle at 14% 18%, rgba(233, 184, 126, 0.22), transparent 24%),
-    url('/casa-reposo-login.svg') center center / cover no-repeat,
+    linear-gradient(135deg, rgba(12, 30, 46, 0.22), rgba(25, 63, 94, 0.12)),
+    radial-gradient(circle at 14% 18%, rgba(233, 184, 126, 0.18), transparent 26%),
+    url('/casa-reposo-login.png') center center / cover no-repeat,
     linear-gradient(150deg, #e9f0f7, #dfe9f4);
   display: flex;
-  justify-content: center;
+  justify-content: flex-start;
   min-height: 100vh;
-  padding: 1.25rem;
+  padding: 1.25rem 1.25rem 1.25rem clamp(18rem, 28vw, 46rem);
 }
 
 .login-card {
-  background: rgba(255, 255, 255, 0.68);
-  backdrop-filter: blur(14px);
-  border: 1px solid rgba(255, 255, 255, 0.55);
+  background: linear-gradient(135deg, rgba(255, 255, 255, 0.16), rgba(255, 255, 255, 0.03));
+  backdrop-filter: blur(18px) saturate(165%);
+  -webkit-backdrop-filter: blur(18px) saturate(165%);
+  border: 1px solid rgba(255, 255, 255, 0.16);
   border-radius: 22px;
-  box-shadow: 0 28px 54px rgba(8, 26, 41, 0.24);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.56),
+    0 8px 16px rgba(8, 26, 41, 0.025);
   display: grid;
   gap: 0.75rem;
   max-width: 420px;
@@ -361,24 +364,38 @@ a {
 }
 
 .login-note {
-  color: #50606f;
+  color: #334657;
   font-size: 0.9rem;
   margin-bottom: 0.7rem;
+  text-shadow: 0 1px 0 rgba(255, 255, 255, 0.18);
 }
 
 .login-card label {
-  color: #1f3346;
+  color: #183146;
   font-size: 0.92rem;
   font-weight: 700;
+  text-shadow: 0 1px 0 rgba(255, 255, 255, 0.22);
+}
+
+.login-card h1,
+.login-card .kicker {
+  color: #17344c;
+  text-shadow: 0 1px 0 rgba(255, 255, 255, 0.24);
 }
 
 .login-card input {
-  background: rgba(255, 255, 255, 0.82);
-  border: 1px solid rgba(160, 180, 198, 0.9);
+  background: rgba(248, 251, 255, 0.82);
+  border: 1px solid rgba(169, 190, 212, 0.74);
   border-radius: 10px;
-  color: #203446;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.45);
+  color: #142a3d;
   font: inherit;
+  font-weight: 600;
   padding: 0.72rem;
+}
+
+.login-card input::placeholder {
+  color: #5e7488;
 }
 
 .login-card input:focus {
@@ -397,10 +414,10 @@ a {
 }
 
 .login-card .login-password-toggle {
-  background: rgba(255, 255, 255, 0.66);
+  background: rgba(234, 242, 248, 0.78);
   border: 0;
   border-radius: 999px;
-  color: #2f5f93;
+  color: #244e7b;
   cursor: pointer;
   font-size: 0.82rem;
   font-weight: 700;
@@ -421,7 +438,7 @@ a {
   background: linear-gradient(135deg, #2f7bdc, #245da7);
   border: 0;
   border-radius: 10px;
-  box-shadow: 0 14px 24px rgba(47, 123, 220, 0.22);
+  box-shadow: 0 14px 24px rgba(47, 123, 220, 0.16);
   color: #fff;
   cursor: pointer;
   font: inherit;
@@ -435,8 +452,9 @@ a {
 }
 
 .login-card button:disabled {
+  background: linear-gradient(135deg, #83a4cf, #6b87ad);
   box-shadow: none;
-  opacity: 0.86;
+  color: rgba(255, 255, 255, 0.94);
 }
 
 .login-error {
@@ -1585,6 +1603,11 @@ a {
 }
 
 @media (max-width: 900px) {
+  .login-page {
+    justify-content: center;
+    padding: 1.5rem;
+  }
+
   .info-card {
     grid-column: span 6;
   }
@@ -1661,6 +1684,12 @@ a {
   }
 }
 
+@media (max-width: 1200px) {
+  .login-page {
+    padding: 1.25rem 1.25rem 1.25rem clamp(8rem, 16vw, 18rem);
+  }
+}
+
 @media (max-width: 640px) {
   .hero-card,
   .service-card,
@@ -1672,6 +1701,10 @@ a {
 
   .hero-card {
     padding: 1.5rem;
+  }
+
+  .login-page {
+    padding: 1rem;
   }
 
   .login-card {

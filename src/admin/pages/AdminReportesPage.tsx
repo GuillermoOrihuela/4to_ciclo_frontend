@@ -118,7 +118,7 @@ function toExportRows(value: unknown): ExportRow[] {
   return []
 }
 
-function normalizeCellValue(value: unknown) {
+function normalizeCellValue(value: unknown): string | number | boolean {
   if (Array.isArray(value)) {
     return value.map((item) => normalizeCellValue(item)).join(', ')
   }
@@ -127,7 +127,11 @@ function normalizeCellValue(value: unknown) {
     return JSON.stringify(value)
   }
 
-  return value ?? ''
+  if (typeof value === 'string' || typeof value === 'number' || typeof value === 'boolean') {
+    return value
+  }
+
+  return ''
 }
 
 function sanitizeRows(rows: ExportRow[]) {
