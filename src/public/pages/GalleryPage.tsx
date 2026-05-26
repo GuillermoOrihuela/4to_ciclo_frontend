@@ -1,10 +1,35 @@
+import galeria1 from '../../assets/images/galeria 1.png'
+import galeria2 from '../../assets/images/galeria 2.png'
+import galeria3 from '../../assets/images/galeria 3.png'
+import galeria4 from '../../assets/images/galeria 4.png'
+import galeria5 from '../../assets/images/galeria 5.png'
+import galeria6 from '../../assets/images/galeria 6.png'
+
 const galleryItems = [
-  { title: 'Jardines terapeuticos', tone: 'tone-green' },
-  { title: 'Sala de actividades', tone: 'tone-sand' },
-  { title: 'Comedor principal', tone: 'tone-blue' },
-  { title: 'Habitaciones privadas', tone: 'tone-clay' },
-  { title: 'Area de fisioterapia', tone: 'tone-green' },
-  { title: 'Patio central', tone: 'tone-blue' },
+  {
+    title: 'Recepción / Ingreso',
+    image: galeria1,
+  },
+  {
+    title: 'Comedor principal',
+    image: galeria2,
+  },
+  {
+    title: 'Sala de fisioterapia',
+    image: galeria3,
+  },
+  {
+    title: 'jardín terapéutico',
+    image: galeria4,
+  },
+  {
+    title: 'Habitación',
+    image: galeria5,
+  },
+  {
+    title: 'Area de lectura',
+    image: galeria6,
+  },
 ]
 
 export function GalleryPage() {
@@ -12,16 +37,29 @@ export function GalleryPage() {
     <section className="page gallery-page">
       <header className="page-heading fade-up">
         <p className="kicker">Galerias</p>
+
         <h1>Conoce nuestros espacios</h1>
-        <p>
+
+        <p className="gallery-subtitle">
           Ambientes disenados para promover seguridad, calma y una convivencia activa.
         </p>
       </header>
 
       <section className="gallery-grid">
         {galleryItems.map((item) => (
-          <article className={`gallery-card ${item.tone} fade-up`} key={item.title}>
-            <span>{item.title}</span>
+          <article className="gallery-card fade-up" key={item.title}>
+            <div className="gallery-image-wrapper">
+              <img
+                src={item.image}
+                alt={item.title}
+                className="gallery-image"
+                loading="lazy"
+              />
+
+              <div className="gallery-overlay">
+                <span>{item.title}</span>
+              </div>
+            </div>
           </article>
         ))}
       </section>
