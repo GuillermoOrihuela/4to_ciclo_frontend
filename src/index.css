@@ -1738,3 +1738,479 @@ a {
     transform: translateY(0);
   }
 }
+
+/* =========================
+   HOME PAGE
+========================= */
+
+.home-page {
+  display: grid;
+  gap: 1rem;
+}
+
+.hero-card {
+  position: relative;
+  overflow: hidden;
+  border: none;
+  border-radius: 28px;
+  min-height: 420px;
+  padding: 2.5rem;
+  display: flex;
+  align-items: center;
+  background:
+    linear-gradient(
+      90deg,
+      rgba(15, 20, 20, 0.82) 0%,
+      rgba(15, 20, 20, 0.50) 40%,
+      rgba(15, 20, 20, 0.18) 100%
+    ),
+    url('./assets/images/hero.png') center center / cover no-repeat;
+  box-shadow: 0 18px 36px rgba(41, 45, 43, 0.1);
+  transition:
+    transform 280ms ease,
+    box-shadow 280ms ease,
+    background-size 400ms ease;
+}
+
+/* Hover elegante del hero */
+.hero-card:hover {
+  box-shadow: 0 28px 48px rgba(32, 35, 33, 0.18);
+  transform: translateY(-6px);
+}
+
+.hero-card::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: rgba(255, 255, 255, 0.02);
+  opacity: 0;
+  transition: opacity 260ms ease;
+}
+
+.hero-card:hover::before {
+  opacity: 1;
+}
+
+.hero-card::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    to right,
+    rgba(0, 0, 0, 0.22) 0%,
+    rgba(0, 0, 0, 0.08) 45%,
+    rgba(0, 0, 0, 0) 100%
+  );
+  pointer-events: none;
+}
+
+.hero-copy {
+  position: relative;
+  z-index: 1;
+  max-width: 540px;
+  color: #fff;
+  text-align: left;
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+
+  animation: heroFade 0.9s ease;
+}
+
+.hero-copy .kicker {
+  color: #d7f3f0;
+  letter-spacing: 0.08em;
+}
+
+.hero-copy h1 {
+  color: #fff;
+  font-size: clamp(2rem, 3.6vw, 3.8rem);
+  line-height: 1.05;
+  margin: 0;
+  text-shadow: 0 3px 12px rgba(0, 0, 0, 0.35);
+}
+
+.hero-copy .hero-text {
+  color: rgba(255, 255, 255, 0.95);
+  font-size: 1rem;
+  line-height: 1.8;
+  max-width: 56ch;
+  margin: 0;
+  text-shadow: 0 2px 10px rgba(0, 0, 0, 0.28);
+}
+
+.hero-button {
+  align-self: flex-start;
+  background: var(--accent-teal);
+  border: 0;
+  border-radius: 999px;
+  color: #fff;
+  cursor: pointer;
+  font: inherit;
+  font-weight: 700;
+  padding: 0.8rem 1.2rem;
+  transition:
+    transform 220ms ease,
+    box-shadow 220ms ease,
+    background 220ms ease;
+}
+
+.hero-button:hover {
+  background: #195f63;
+  box-shadow: 0 14px 28px rgba(29, 111, 115, 0.28);
+  transform: translateY(-3px) scale(1.03);
+}
+
+.info-grid {
+  margin-top: 0.5rem;
+}
+
+.info-card {
+  position: relative;
+  overflow: hidden;
+  backdrop-filter: blur(10px);
+  transition:
+    transform 220ms ease,
+    box-shadow 220ms ease,
+    border-color 220ms ease;
+}
+
+/* efecto brillante */
+.info-card::before {
+  content: '';
+  position: absolute;
+  top: -120%;
+  left: -40%;
+  width: 60%;
+  height: 300%;
+  background: rgba(255, 255, 255, 0.15);
+  transform: rotate(25deg);
+  transition: left 500ms ease;
+}
+
+.info-card:hover::before {
+  left: 120%;
+}
+
+.info-card:hover {
+  box-shadow: 0 22px 36px rgba(41, 45, 43, 0.14);
+  transform: translateY(-6px);
+  border-color: rgba(29, 111, 115, 0.3);
+}
+
+.info-card h2 {
+  font-size: 1.3rem;
+  margin-bottom: 0.4rem;
+  transition: color 180ms ease;
+}
+
+.info-card:hover h2 {
+  color: var(--accent-teal);
+}
+
+.info-card p {
+  color: var(--text-muted);
+}
+
+/* =========================
+   SERVICES PAGE
+========================= */
+
+.services-grid {
+  margin-top: 1rem;
+}
+
+.service-card {
+  position: relative;
+  overflow: hidden;
+  align-content: start;
+  display: grid;
+  gap: 1rem;
+  padding: 1.8rem;
+  transition:
+    transform 220ms ease,
+    box-shadow 220ms ease,
+    border-color 220ms ease;
+}
+
+/* glow suave */
+.service-card::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    135deg,
+    rgba(29, 111, 115, 0.06),
+    transparent 45%
+  );
+  opacity: 0;
+  transition: opacity 250ms ease;
+}
+
+.service-card:hover::before {
+  opacity: 1;
+}
+
+.service-card:hover {
+  box-shadow: 0 24px 38px rgba(45, 44, 42, 0.14);
+  transform: translateY(-7px);
+  border-color: rgba(29, 111, 115, 0.22);
+}
+
+.service-icon-wrap {
+  align-items: center;
+  background: rgba(29, 111, 115, 0.08);
+  border-radius: 16px;
+  display: flex;
+  height: 72px;
+  justify-content: center;
+  width: 72px;
+  transition:
+    transform 220ms ease,
+    background 220ms ease;
+}
+
+.service-card:hover .service-icon-wrap {
+  background: rgba(29, 111, 115, 0.16);
+  transform: scale(1.08) rotate(-2deg);
+}
+
+.service-icon {
+  height: 42px;
+  object-fit: contain;
+  transition: transform 220ms ease;
+  width: 42px;
+}
+
+.service-card:hover .service-icon {
+  transform: scale(1.08);
+}
+
+.service-card h2 {
+  font-size: 1.35rem;
+  transition: color 180ms ease;
+}
+
+.service-card:hover h2 {
+  color: var(--accent-teal);
+}
+
+.page-subtitle {
+  font-size: 1rem;
+}
+
+/* =========================
+   ANIMATIONS
+========================= */
+
+@keyframes heroFade {
+  from {
+    opacity: 0;
+    transform: translateY(18px);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+/* =========================
+   RESPONSIVE
+========================= */
+
+@media (max-width: 900px) {
+  .hero-card {
+    min-height: 360px;
+    padding: 1.5rem;
+    background-position: center 18%;
+  }
+
+  .hero-copy {
+    max-width: 100%;
+  }
+}
+
+@media (max-width: 640px) {
+  .hero-card {
+    min-height: 320px;
+    padding: 1.2rem;
+    background-position: center 22%;
+  }
+
+  .hero-copy h1 {
+    max-width: 100%;
+  }
+
+  .hero-card:hover,
+  .info-card:hover,
+  .service-card:hover {
+    transform: none;
+  }
+}
+
+/* =========================
+   GALLERY PAGE
+========================= */
+
+.gallery-grid {
+  margin-top: 1rem;
+}
+
+.gallery-card {
+  background: #fff;
+  border-radius: 22px;
+  box-shadow: 0 18px 32px rgba(52, 54, 53, 0.1);
+  grid-column: span 4;
+  min-height: auto;
+  overflow: hidden;
+  padding: 0;
+  position: relative;
+  transition:
+    transform 180ms ease,
+    box-shadow 180ms ease;
+}
+
+.gallery-card:hover {
+  box-shadow: 0 26px 42px rgba(38, 40, 39, 0.16);
+  transform: translateY(-6px);
+}
+
+.gallery-image-wrapper {
+  overflow: hidden;
+  position: relative;
+}
+
+.gallery-image {
+  display: block;
+  height: 300px;
+  object-fit: cover;
+  object-position: center;
+  transition: transform 300ms ease;
+  width: 100%;
+}
+
+.gallery-card:hover .gallery-image {
+  transform: scale(1.05);
+}
+
+.gallery-overlay {
+  align-items: end;
+  background: linear-gradient(
+    to top,
+    rgba(18, 26, 26, 0.78),
+    rgba(18, 26, 26, 0.1)
+  );
+  display: flex;
+  inset: 0;
+  padding: 1.3rem;
+  position: absolute;
+}
+
+.gallery-overlay span {
+  color: #fff;
+  font-size: 1.1rem;
+  font-weight: 700;
+}
+
+/* =========================
+   BLOG PAGE
+========================= */
+
+.blog-grid {
+  margin-top: 1rem;
+}
+
+.blog-card {
+  overflow: hidden;
+  padding: 0;
+  transition:
+    transform 180ms ease,
+    box-shadow 180ms ease;
+}
+
+.blog-card:hover {
+  box-shadow: 0 24px 40px rgba(45, 46, 43, 0.14);
+  transform: translateY(-5px);
+}
+
+.blog-image-wrapper {
+  height: 260px;
+  overflow: hidden;
+  width: 100%;
+}
+
+.blog-image {
+  display: block;
+  height: 100%;
+  object-fit: cover;
+  object-position: center top;
+  transition: transform 300ms ease;
+  width: 100%;
+}
+
+.blog-card:hover .blog-image {
+  transform: scale(1.04);
+}
+
+.blog-content {
+  display: grid;
+  gap: 0.85rem;
+  padding: 1.3rem;
+}
+
+.blog-card h2 {
+  font-size: 1.4rem;
+  line-height: 1.25;
+}
+
+.blog-link {
+  transition:
+    background 180ms ease,
+    color 180ms ease,
+    border-color 180ms ease;
+}
+
+.blog-link:hover {
+  background: var(--accent-teal);
+  border-color: var(--accent-teal);
+  color: #fff;
+}
+
+/* =========================
+   MOBILE
+========================= */
+
+@media (max-width: 900px) {
+  .gallery-card,
+  .service-card {
+    grid-column: span 6;
+  }
+}
+
+@media (max-width: 640px) {
+  .gallery-card,
+  .service-card,
+  .info-card,
+  .blog-card {
+    grid-column: span 12;
+  }
+
+  .hero-card {
+    background-position: center 20%;
+    min-height: 340px;
+    padding: 1.8rem 1.2rem;
+  }
+
+  .hero-card h1 {
+    max-width: 100%;
+  }
+
+  .gallery-image {
+    height: 240px;
+  }
+
+  .blog-image-wrapper {
+    height: 220px;
+  }
+}
